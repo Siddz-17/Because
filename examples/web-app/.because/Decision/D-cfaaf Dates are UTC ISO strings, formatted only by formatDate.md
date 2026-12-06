@@ -1,0 +1,31 @@
+---
+type: Decision
+agent: ""
+author: Claude
+checks:
+  - "absent: toLocaleString\\( in src/components/**/*"
+  - "present: Intl\\.DateTimeFormat in src/lib/dates.ts"
+choice: APIs and state carry ISO 8601 UTC strings; only src/lib/dates.ts turns them into text, with Intl.DateTimeFormat.
+context: ""
+id: D-cfaaf
+kind: convention
+name: D-cfaaf Dates are UTC ISO strings, formatted only by formatDate
+rationale: Mixed Date objects and local strings caused off-by-one-day bugs for users west of UTC.
+recorded_at: 2026-12-06T20:10:58+00:00
+recorded_commit: e72a867
+severity: hard
+source: bug WEB-12
+state: active
+title: Dates are UTC ISO strings, formatted only by formatDate
+ABOUT:
+  - "[[Topic/dates]]"
+  - "[[Topic/i18n]]"
+ANCHORED_TO:
+  - anchor_kind: file
+    hash: d1cb5f826eaa7214
+    symbol: ""
+    target: "[[Path/src/lib/dates.ts]]"
+REJECTED:
+  - "[[Alternative/D-cfaaf alt1 moment.js]]"
+  - "[[Alternative/D-cfaaf alt2 format dates with toLocaleString in components]]"
+---

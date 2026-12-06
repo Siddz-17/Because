@@ -6,6 +6,10 @@
 
 *One "simplify retry loop" commit breaks a hard constraint learned in an incident. Because names the line and the commit, and flags the four decisions built on top of it as at risk.*
 
+## Try it in your browser
+
+`site/` is a working web app, not a mock-up: open the demo or **pick your own repo folder**, and it rebuilds the `.because/` vault as a graph in **Relate's WebAssembly engine**, then runs check, why, intent, record and Cypher queries entirely in the page (no upload, no server). Live at **https://siddz-17.github.io/Because/** (deployed from `site/` by `.github/workflows/pages.yml` on every push). Run it locally with `python -m http.server -d site` and open http://localhost:8000. Rebuild its demo data with `python scripts/build_site_demo.py`.
+
 ## Use case
 
 AI coding agents can read your code, but they can't see why it looks the way it does. So they "simplify" the jittered retry loop that an outage taught you to write, re-propose the database you already rejected, and confidently follow a `CLAUDE.md` that went stale last quarter.
@@ -104,7 +108,11 @@ Anchors are `path`, `path#function`, `path#Class.method`, or a directory (which 
 
 ## Where the data lives
 
-- **`examples/payments-api/.because/`**: the demo vault. 10 decisions (one superseded after incident INC-88), 16 rejected alternatives, 9 code paths, 10 topics. Rebuild it with `python scripts/seed_example.py`.
+- **`examples/payments-api/.because/`**: Python service. 10 decisions (one superseded after incident INC-88), 16 rejected alternatives, 9 code paths, 10 topics. Rebuild with `python scripts/seed_example.py`.
+- **`examples/web-app/.because/`**: TypeScript and React front end. 7 decisions (Redux superseded by Zustand), 10 rejected alternatives.
+- **`examples/infra/.because/`**: Terraform, Docker, Kubernetes and GitHub Actions. 6 decisions (Jenkins superseded by OIDC deploys), 8 rejected alternatives. Rebuild both with `python scripts/seed_more_examples.py`.
+
+because. is language-agnostic: anchors are paths (Python symbols get AST fingerprints, everything else is fingerprinted as text) and checks are regexes over globs, so the same vault works for any stack.
 - **`.because/`** (repo root): Because's own design decisions, anchored to its own source and checked in CI. Rebuild it with `python scripts/seed_self.py`.
 - **`docs/report-example.html`**, **`docs/report-self.html`**: generated graph views.
 

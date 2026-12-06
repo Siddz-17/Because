@@ -1,0 +1,33 @@
+---
+type: Decision
+agent: ""
+author: Claude
+checks:
+  - "missing: .env"
+  - "absent: (?i)password\\s*[:=]\\s*\\S+ in k8s/*.yaml"
+choice: Pods load secrets through a secretRef synced from Secrets Manager; nothing secret is committed.
+context: ""
+id: D-2e02f
+kind: constraint
+name: D-2e02f Secrets come from AWS Secrets Manager
+rationale: Rotation happens in one place and no secret ever lands in git history.
+recorded_at: 2026-12-06T20:10:58+00:00
+recorded_commit: e72a867
+severity: hard
+source: security review SEC-3
+state: active
+title: Secrets come from AWS Secrets Manager
+ABOUT:
+  - "[[Topic/security]]"
+ANCHORED_TO:
+  - anchor_kind: file
+    hash: 869e697a4647b912
+    symbol: ""
+    target: "[[Path/k8s/deployment.yaml]]"
+DEPENDS_ON:
+  - |-
+    [[Decision/D-8e835 Deploys run only from main, through GitHub Actions with OIDC]]
+REJECTED:
+  - "[[Alternative/D-2e02f alt1 commit a .env file for local and prod config]]"
+  - "[[Alternative/D-2e02f alt2 Kubernetes secrets committed as base64 YAML]]"
+---

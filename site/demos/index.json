@@ -1,0 +1,17 @@
+[
+ {
+  "id": "payments-api",
+  "title": "Payments API",
+  "stack": "Python"
+ },
+ {
+  "id": "web-app",
+  "title": "Web app",
+  "stack": "TypeScript and React"
+ },
+ {
+  "id": "infra",
+  "title": "Infrastructure",
+  "stack": "Terraform, Docker and Kubernetes"
+ }
+]

@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>because.</title>
+<meta name="description" content="Decision memory your coding agents can verify. Try it on the demo or your own repo, right in the browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f1d18'/%3E%3Ctext x='7' y='25' font-family='Georgia,serif' font-size='26' fill='%23eef3f0'%3Eb%3C/text%3E%3Ccircle cx='25' cy='23' r='2.6' fill='%231f9e6e'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600;700&family=Instrument+Serif&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE  everyday-technical, calm and exact; minimal glass as asked
+   IDEA   the vault itself, opened on a frosted desk: your decisions, checked live
+   PICTURE the working app: check, graph, why, intent, record, query on real data
+   COLOUR mist-white / deep pine night; light fields in status green, amber, coral
+   TYPE   Instrument Serif wordmark, Familjen Grotesk headings, Instrument Sans text, JetBrains Mono for code
+   LAYOUT nav, modest title + source bar, the app full width, then CLI and why bands */
+:root{color-scheme:light dark;--bg:light-dark(#eef3f0,#08110e);--ink:light-dark(#0f1d18,#e6efea);--mute:light-dark(#4b5e56,#9db3a9);--glass:light-dark(rgba(255,255,255,.62),rgba(20,34,29,.6));--edge:light-dark(rgba(255,255,255,.9),rgba(255,255,255,.1));--line:light-dark(rgba(15,29,24,.12),rgba(230,239,234,.12));--field:light-dark(rgba(255,255,255,.75),rgba(8,17,14,.55));--ok:#1f9e6e;--drift:#e8a33d;--bad:#e5484d;--risk:#ef7a2e;--orph:#8e5bd6;--accent:light-dark(#137a54,#4fd1a0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth;scroll-padding-top:84px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Familjen Grotesk","Instrument Sans",sans-serif;letter-spacing:-.02em;line-height:1.08;margin:0;text-wrap:balance}
+h2{font-size:clamp(26px,3.4vw,38px)}h3{font-size:18px;letter-spacing:-.01em}
+p{margin:0}a{color:inherit}code,pre,textarea.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13.5px}code{overflow-wrap:anywhere}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(4vw,16px)}
+.glass{background:var(--glass);backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);border:1px solid var(--edge);border-radius:22px;box-shadow:0 1px 0 rgba(255,255,255,.35) inset,0 20px 50px -30px rgba(8,40,28,.35)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;font:600 15px/1 "Instrument Sans",sans-serif;text-decoration:none;border:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer}
+.btn.primary{background:var(--ink);color:var(--bg);border-color:transparent}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+input,textarea,select{font:16px/1.4 "Instrument Sans",sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:12px;padding:10px 12px;width:100%}
+textarea{resize:vertical}.mute{color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+<script src="vendor/js-yaml.min.js"></script>
+</head>
+<body>
+
+<style>
+.aura{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+.aura i{position:absolute;border-radius:50%;filter:blur(90px);opacity:.5}
+.aura i:nth-child(1){width:46vw;height:46vw;left:-10vw;top:-12vw;background:var(--ok)}
+.aura i:nth-child(2){width:34vw;height:34vw;right:-8vw;top:18vh;background:var(--drift);opacity:.35}
+.aura i:nth-child(3){width:30vw;height:30vw;left:30vw;bottom:-14vw;background:var(--bad);opacity:.2}
+:root[data-theme=dark] .aura i{opacity:.26}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .aura i{opacity:.26}}
+nav.top{position:sticky;top:12px;z-index:5;margin:12px auto 0;max-width:1240px;padding-inline:max(4vw,16px)}
+nav.top .glass{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:8px 10px 8px 20px;border-radius:999px}
+.brand{display:flex;align-items:baseline;font:400 30px/1 "Instrument Serif",Georgia,serif;letter-spacing:-.01em;text-decoration:none;padding-block:2px}
+.dotmark{color:var(--ok)}
+.links{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.links a{padding:10px 12px;border-radius:999px;text-decoration:none;font-size:15px;color:var(--mute)}
+.links a:hover{color:var(--ink);background:var(--line)}
+@media(max-width:640px){.links a.hide-sm{display:none}}
+</style>
+<div class="aura" aria-hidden="true"><i></i><i></i><i></i></div>
+<nav class="top"><div class="glass">
+  <a class="brand" href="#top" aria-label="because. home">because<span class="dotmark">.</span></a>
+  <div class="links"><a href="#app">Try it</a><a class="hide-sm" href="#cli">CLI and agents</a><a class="hide-sm" href="#why">Why</a><a class="btn primary" href="https://github.com/Siddz-17/Because">GitHub</a></div>
+</div></nav>
+
+<style>
+.hero{padding:clamp(26px,4vw,48px) 0 16px}
+.hero h1{font-size:clamp(30px,4vw,46px);max-width:24ch}
+.hero .lede{margin-top:14px;font-size:clamp(16px,1.5vw,18px);color:var(--mute);max-width:66ch}
+.source{margin-top:22px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.source label.btn input{position:absolute;width:1px;height:1px;opacity:0}
+.source label.btn{position:relative}
+.status{margin-top:12px;font-size:14px;color:var(--mute)}.status b{color:var(--ink)}
+#busy{font-size:14px;color:var(--accent);font-weight:600}
+.demos{display:flex;gap:8px;flex-wrap:wrap}
+.demos .btn{flex-direction:column;align-items:flex-start;gap:2px;min-height:52px;padding:8px 16px;border-radius:16px;line-height:1.2}
+.demos .btn span{font-weight:500;font-size:12.5px;color:var(--mute)}
+.demos .btn[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent)}
+</style>
+<header class="hero" id="top"><div class="wrap">
+  <h1>Try because. on a demo, or on your own repo.</h1>
+  <p class="lede">Decisions live in your repo as Markdown, anchored to the code they govern, in any language. This page rebuilds them as a graph in Relate's WebAssembly engine and checks them against your code. Your files never leave the browser.</p>
+  <div class="source">
+    <div class="demos" id="demos" role="group" aria-label="Demo projects"></div>
+    <label class="btn primary" for="folder">Open your repo folder<input type="file" id="folder" webkitdirectory directory multiple></label>
+    <span id="busy" hidden></span>
+  </div>
+  <p class="status" id="status">Starting Relate…</p>
+</div></header>
+
+<style>
+.app{margin-bottom:clamp(32px,5vw,64px);overflow:hidden}
+.tabs{display:flex;gap:4px;padding:10px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs button{flex:none;min-height:42px;padding:0 16px;border-radius:999px;border:0;background:none;color:var(--mute);font:600 15px/1 "Instrument Sans",sans-serif;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.panel{padding:clamp(16px,2.4vw,26px)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.bar p{font-size:15px}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12.5px;font-weight:600;color:#fff;white-space:nowrap}
+.s-VALID{background:var(--ok)}.s-VIOLATED{background:var(--bad)}.s-AT_RISK{background:var(--risk)}.s-ORPHANED{background:var(--orph)}.s-superseded,.s-retired{background:#7c8b85}
+.t-VIOLATED{color:var(--bad);font-weight:600}.t-AT_RISK{color:var(--risk);font-weight:600}.t-ORPHANED{color:var(--orph);font-weight:600}
+.dcard{border:1px solid var(--line);border-radius:14px;background:var(--field);margin-bottom:8px}
+.dcard summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;cursor:pointer;list-style:none}
+.dcard summary::-webkit-details-marker{display:none}
+.did{font:500 13px "JetBrains Mono",monospace;color:var(--mute)}.dtitle{font-weight:600;flex:1 1 220px}.sev{font-size:13px;color:var(--mute)}
+.dbody{padding:0 14px 14px;display:grid;gap:8px;font-size:15px}
+.lbl{font-size:13px;font-weight:600;color:var(--mute);margin-top:4px}
+.reasons{margin:0;padding-left:18px;color:var(--bad);font-size:14px}
+.checks,.rej{margin:0;padding-left:18px;display:grid;gap:4px;font-size:14px}
+.checks li.pass::marker{content:"✓ ";color:var(--ok)}.checks li.fail::marker{content:"✗ ";color:var(--bad)}
+.ev{font:12.5px "JetBrains Mono",monospace;color:var(--mute);overflow-wrap:anywhere}
+.meta{font-size:13px;color:var(--mute)}.meta code{font-size:12px}
+.empty{padding:24px;border:1px dashed var(--line);border-radius:14px;display:grid;gap:8px}
+.gwrap{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:16px}
+.fig{position:relative;min-height:200px;border-radius:14px;background:var(--field);border:1px solid var(--line)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.gnode{cursor:pointer}.gnode:hover rect,.gnode:focus-visible rect{stroke-width:3}.gnode:focus{outline:none}
+.why{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:16px}
+.files{display:flex;flex-direction:column;gap:2px;max-height:620px;overflow:auto;margin-top:8px}
+.file{text-align:left;border:0;background:none;color:var(--ink);font:13px "JetBrains Mono",monospace;padding:8px 10px;border-radius:10px;cursor:pointer;overflow-wrap:anywhere;display:flex;justify-content:space-between;gap:6px;align-items:center}
+.file:hover{background:var(--line)}.file.on{background:var(--ink);color:var(--bg)}
+.gov{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}
+.fname{font:600 15px "JetBrains Mono",monospace;margin-bottom:10px;overflow-wrap:anywhere}
+.guide{font-size:14px;color:var(--mute);margin-bottom:10px}
+#code{min-height:280px;font-size:13px;line-height:1.55;white-space:pre;overflow:auto}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.form{display:grid;gap:12px}.form label{display:grid;gap:6px;font-size:14px;font-weight:600}
+.form .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}.chips .btn{min-height:38px;font-size:14px;padding:0 14px}
+.verdict{padding:16px;border-radius:14px;border:1px solid var(--line);background:var(--field);margin-bottom:12px}
+.verdict b{font:700 20px "Familjen Grotesk",sans-serif;display:block;margin-bottom:4px}
+.v-RECONSIDER b{color:var(--bad)}.v-CONSTRAINED b{color:var(--risk)}.v-CLEAR b{color:var(--ok)}
+.errs{margin:0;padding-left:18px;color:var(--bad);font-size:14px}
+.outs{display:flex;gap:6px;flex-wrap:wrap}.outs .btn{min-height:38px;font-size:14px}
+.outs .btn[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+pre.out{margin:0;padding:14px;border-radius:14px;background:var(--field);border:1px solid var(--line);overflow-x:auto;white-space:pre;min-height:180px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mute);font-weight:600}
+.err{color:var(--bad);font:13.5px "JetBrains Mono",monospace;white-space:pre-wrap}
+@media(max-width:900px){.gwrap,.why,.two{grid-template-columns:minmax(0,1fr)}.files{max-height:220px}}
+@media(max-width:560px){.form .row2{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="wrap" id="app" aria-label="because. app">
+ <div class="app glass">
+  <div class="tabs" id="tabs" role="tablist">
+    <button role="tab" data-tab="check" aria-selected="true">Check</button>
+    <button role="tab" data-tab="graph" aria-selected="false">Graph</button>
+    <button role="tab" data-tab="why" aria-selected="false">Why</button>
+    <button role="tab" data-tab="intent" aria-selected="false">Intent</button>
+    <button role="tab" data-tab="record" aria-selected="false">Record</button>
+    <button role="tab" data-tab="query" aria-selected="false">Query</button>
+  </div>
+
+  <div class="panel" role="tabpanel" id="p-check">
+    <div class="bar"><p id="sum">Loading…</p><div class="chips"><button class="btn" id="breakBtn" type="button" hidden>Simulate a bad commit</button><button class="btn" id="recheck" type="button">Re-check</button></div></div>
+    <div id="checkList"></div>
+    <p class="meta" style="margin-top:10px">The browser checks rules, anchors and dependencies. Drift detection (code fingerprints) runs in the CLI with <code>because check</code>.</p>
+  </div>
+
+  <div class="panel" role="tabpanel" id="p-graph" hidden>
+    <div class="bar"><p>Decisions coloured by live status. Arrows point to what a decision builds on; dotted lines lead to what it replaced. Select a decision for details.</p></div>
+    <div class="gwrap"><div class="fig"><svg id="graph" role="img" aria-label="Decision graph"></svg></div><div id="gDetail"><p class="mute">Select a decision in the graph.</p></div></div>
+  </div>
+
+  <div class="panel" role="tabpanel" id="p-why" hidden>
+    <div class="why">
+      <div><input id="fileFilter" placeholder="Filter files" aria-label="Filter files"><div class="files" id="fileList"></div></div>
+      <div><div id="whyOut"></div>
+        <div id="codeWrap" hidden><p class="lbl" style="margin:14px 0 6px">The code. Edit it here to see what a change would break.</p><textarea id="code" class="mono" spellcheck="false" aria-label="File contents"></textarea>
+        <div class="bar" style="margin-top:8px"><p class="meta" id="codeNote">Edits stay in your browser.</p><button class="btn" id="recheck2" type="button">Re-check with my edits</button></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" role="tabpanel" id="p-intent" hidden>
+    <div class="two">
+      <form id="intentForm" class="form">
+        <label>What are you about to do?<textarea id="intent" rows="3" placeholder="Describe the change in a sentence"></textarea></label>
+        <label>Which file? (optional)<input id="intentPath" list="anchorList" placeholder="path/to/file"></label>
+        <button class="btn primary" type="submit">Check my plan</button>
+        <div><p class="lbl" style="margin-bottom:6px">Or try one from this repo</p><div class="chips" id="intentChips"></div></div>
+      </form>
+      <div id="intentOut"><p class="mute">The verdict appears here: clear, constrained, or reconsider.</p></div>
+    </div>
+  </div>
+
+  <div class="panel" role="tabpanel" id="p-record" hidden>
+    <div class="two">
+      <form id="recForm" class="form" onsubmit="return false">
+        <label>Title<input id="rTitle" placeholder="Short name for the decision"></label>
+        <label>What was decided<input id="rChoice" placeholder="The choice, in one sentence"></label>
+        <label>Why<textarea id="rWhy" rows="2" placeholder="The reason. A decision without one is just a rule."></textarea></label>
+        <div class="row2"><label>Kind<select id="rKind"><option>decision</option><option>constraint</option><option>convention</option></select></label><label>Severity<select id="rSev"><option>soft</option><option>hard</option></select></label></div>
+        <label>Anchors, one per line (path or path#symbol)<textarea id="rAnchors" rows="2" class="mono" placeholder="src/module/file.ext"></textarea></label>
+        <label>Checks, one per line<textarea id="rChecks" rows="2" class="mono" placeholder="absent: some_banned_call\( in src/**/*"></textarea></label>
+        <label>Rejected, one per line (option -- reason)<textarea id="rRejected" rows="2" placeholder="the option you didn't pick -- why not"></textarea></label>
+        <div class="row2"><label>Topics (comma separated)<input id="rTopics" placeholder="storage, security"></label><label>Source<input id="rSource" placeholder="PR, incident or RFC"></label></div>
+        <ul class="errs" id="rErr"></ul>
+      </form>
+      <div class="form">
+        <div class="bar" style="margin:0"><div class="outs" role="group" aria-label="Output"><button class="btn" type="button" data-out="cli" aria-pressed="true">CLI command</button><button class="btn" type="button" data-out="trail" aria-pressed="false">Commit message</button><button class="btn" type="button" data-out="note" aria-pressed="false">Note file</button></div><button class="btn" id="rCopy" type="button">Copy</button></div>
+        <pre class="out" id="rOut"></pre>
+        <p class="meta" id="rFile"></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" role="tabpanel" id="p-query" hidden>
+    <form id="qForm" class="form">
+      <div class="row2"><label>Examples<select id="qEx"></select></label><div></div></div>
+      <label>Cypher (read-only)<textarea id="cypher" rows="5" class="mono" spellcheck="false"></textarea></label>
+      <div><button class="btn primary" type="submit">Run query</button></div>
+    </form>
+    <div id="qOut" style="margin-top:14px"></div>
+  </div>
+ </div>
+ <datalist id="anchorList"></datalist>
+</section>
+
+<style>
+.band{padding-block:clamp(28px,4vw,56px)}
+.cli{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px}
+.cli .copy{padding:26px;display:flex;flex-direction:column;gap:12px}
+.cli .copy p{color:var(--mute)}
+.cli ul{margin:0;padding-left:20px;display:grid;gap:6px;color:var(--mute)}
+.cli ul b{color:var(--ink);font-weight:600}
+.code{padding:0;overflow:hidden}
+.code .cbar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 8px 8px 18px;border-bottom:1px solid var(--line);font-size:13px;color:var(--mute)}
+.code pre{margin:0;padding:18px;overflow-x:auto;line-height:1.65}
+.code .c{color:var(--mute)}
+@media(max-width:860px){.cli{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="cli"><div class="wrap"><div class="cli">
+  <div class="copy glass">
+    <h2>Then put it in your terminal and your agents</h2>
+    <p>The website is for exploring. Day to day, because. runs next to your code and your coding agents.</p>
+    <ul>
+      <li><b>MCP server</b> for Claude Code, Cursor, Codex and others: <code>because mcp</code></li>
+      <li><b>Claude Code hook</b> that pauses the first edit of a governed file and hands over its decisions</li>
+      <li><b>CI check</b> that fails the build when a hard decision breaks</li>
+      <li><b>Drift detection</b> with AST fingerprints, so comment edits don't count as changes</li>
+    </ul>
+  </div>
+  <div class="code glass">
+    <div class="cbar"><span>Terminal</span><button class="btn" id="copyCli" type="button" style="min-height:36px;font-size:13px;padding:0 14px">Copy</button></div>
+<pre id="cliCmds"><span class="c"># install</span>
+git clone https://github.com/Siddz-17/Because && cd Because
+pip install -e .
+
+<span class="c"># start a vault in your own repo, then record and check</span>
+cd ~/your-repo && because init
+because record --title "..." --choice "..." --why "..." --anchor src/x.py
+because check --ci</pre>
+  </div>
+</div></div></section>
+
+<style>
+.rows{overflow:hidden}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;padding:16px 22px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row b{display:block;font-family:"Familjen Grotesk",sans-serif;font-size:17px;margin-bottom:2px}
+.row .was{color:var(--mute)}.row .now b{color:var(--accent)}
+.head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 40px;align-items:end;margin-bottom:20px}.head p{color:var(--mute)}
+@media(max-width:760px){.head,.row{grid-template-columns:minmax(0,1fr)}.row{gap:6px}}
+footer{padding:20px 0 40px}
+footer .glass{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:16px 20px;font-size:14px;color:var(--mute)}
+footer a{color:var(--ink)}
+</style>
+<section class="band" id="why"><div class="wrap">
+  <div class="head"><h2>Rules files go stale. Agents obey them anyway.</h2><p>In a 2026 study, Claude Code and Codex followed an outdated CLAUDE.md or AGENTS.md over the real code in about 90% of choices (arXiv 2610.30571).</p></div>
+  <div class="rows glass">
+    <div class="row"><p class="was"><b>Stale context is trusted</b>ADRs and rules files give no signal when they stop matching the code.</p><p class="now"><b>Every answer carries a live status</b>Decisions are anchored to code and carry checks: valid, violated, orphaned or at risk.</p></div>
+    <div class="row"><p class="was"><b>Rejected options vanish</b>General agent memory overwrites the alternatives a team most needs to remember.</p><p class="now"><b>Rejections are first-class</b>The intent check warns when an idea was already tried, and why it was dropped.</p></div>
+    <div class="row"><p class="was"><b>Servers and keys</b>Graph memory usually needs a database, an LLM and an embedding pipeline.</p><p class="now"><b>Embedded and offline</b>Relate runs in process, in the CLI and right here in your browser.</p></div>
+  </div>
+</div></section>
+
+<footer><div class="wrap"><div class="glass">
+  <p>because. is open source (MIT). Built by Karthik Mulugu for the Relate by Neo4j Hackathon. Relate WebAssembly is Apache-2.0.</p>
+  <p><a href="https://github.com/Siddz-17/Because">github.com/Siddz-17/Because</a></p>
+</div></div></footer>
+
+<script>
+{const b=document.getElementById("copyCli");b.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(document.getElementById("cliCmds").innerText);b.textContent="Copied"}catch(e){b.textContent="Select and copy"}setTimeout(()=>b.textContent="Copy",1600)})}
+</script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

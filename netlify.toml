@@ -1,0 +1,10 @@
+# Netlify: publish the in-browser app in site/ as-is (static files, no build step).
+[build]
+  publish = "site"
+  command = ""
+
+[[headers]]
+  for = "/relate/*.wasm"
+  [headers.values]
+    Content-Type = "application/wasm"
+    Cache-Control = "public, max-age=31536000, immutable"

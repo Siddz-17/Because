@@ -12,5 +12,8 @@ jobs:
       - run: pytest -q
       - name: Because checks its own decisions
         run: because check --ci
-      - name: Example vault is healthy
-        run: because --root examples/payments-api check --ci
+      - name: Example vaults are healthy (Python, TypeScript, infrastructure)
+        run: |
+          because --root examples/payments-api check --ci
+          because --root examples/web-app check --ci
+          because --root examples/infra check --ci
