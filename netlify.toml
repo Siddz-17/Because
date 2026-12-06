@@ -1,0 +1,11 @@
+# "Because" is a Python CLI, not a web app. The deployed site is the HTML
+# decision-graph report the CLI generates from the vaults committed in this repo:
+#   /             -> Because's own decisions (.because/)
+#   /example.html -> the payments-api example vault
+[build]
+  command = "pip install . && mkdir -p public && because report -o public/index.html && because --root examples/payments-api report -o public/example.html"
+  publish = "public"
+
+[build.environment]
+  # Matches the version used in CI (.github/workflows/ci.yml); the package needs >= 3.10.
+  PYTHON_VERSION = "3.12"
