@@ -11,8 +11,8 @@ id: D-8a046
 kind: constraint
 name: D-8a046 All HTTP goes through lib-api.ts
 rationale: Auth header, an 8s timeout and error shape live in one place instead of being copied into every call.
-recorded_at: 2026-12-06T20:10:58+00:00
-recorded_commit: e72a867
+recorded_at: 2026-12-06T20:56:10+00:00
+recorded_commit: "7317724"
 severity: hard
 source: "PR #18"
 state: active
@@ -21,7 +21,7 @@ ABOUT:
   - "[[Topic/http]]"
 ANCHORED_TO:
   - anchor_kind: file
-    hash: 817e85e95b6dd8ee
+    hash: 8e884ef5746acc21
     symbol: ""
     target: "[[Path/src/lib/api.ts]]"
 DEPENDS_ON:

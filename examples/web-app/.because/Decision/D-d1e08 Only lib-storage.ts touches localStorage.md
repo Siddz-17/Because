@@ -12,8 +12,8 @@ id: D-d1e08
 kind: constraint
 name: D-d1e08 Only lib-storage.ts touches localStorage
 rationale: One place to handle unavailable storage and to migrate key shapes between releases.
-recorded_at: 2026-12-06T20:10:58+00:00
-recorded_commit: e72a867
+recorded_at: 2026-12-06T20:56:10+00:00
+recorded_commit: "7317724"
 severity: hard
 source: incident WEB-31
 state: active
@@ -23,7 +23,7 @@ ABOUT:
   - "[[Topic/storage]]"
 ANCHORED_TO:
   - anchor_kind: file
-    hash: 36c1b01fafa3e94e
+    hash: cd899ba2988bfce3
     symbol: ""
     target: "[[Path/src/lib/storage.ts]]"
 REJECTED:

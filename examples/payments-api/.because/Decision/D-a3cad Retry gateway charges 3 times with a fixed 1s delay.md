@@ -9,8 +9,8 @@ id: D-a3cad
 kind: decision
 name: D-a3cad Retry gateway charges 3 times with a fixed 1s delay
 rationale: Simple, and good enough for the gateway's occasional blips.
-recorded_at: 2026-12-04T00:00:09+00:00
-recorded_commit: ""
+recorded_at: 2026-12-06T20:56:10+00:00
+recorded_commit: "7317724"
 severity: soft
 source: initial implementation
 state: superseded

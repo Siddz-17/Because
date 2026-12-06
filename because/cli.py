@@ -13,6 +13,10 @@
   because mine                         turn Decision:/Why:/Rejected: commit trailers into decisions
   because export                       regenerate the Because block in AGENTS.md / CLAUDE.md
   because report [-o file]             HTML graph view coloured by live validity
+  because doctor [--ci]                vault health: cycles, conflicts, duplicates, broken notes
+  because impact <id>                  what depends on a decision, and which files that touches
+  because history <id>                 supersession chain, reviews and edits of a decision
+  because migrate [--apply]            re-anchor decisions whose code was moved or renamed
   because query "<cypher>"             read-only Cypher over the vault
   because mcp                          run the MCP server (stdio)
   because hook                         Claude Code PreToolUse hook (reads JSON on stdin)
@@ -24,7 +28,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import capture, context, export, model, report
+from . import capture, context, export, integrity, model, report
 from .vault import VaultNotFound, find_root, init, open_vault, rows
 
 _ICON = {"VALID": "ok ", "DRIFTED": "~  ", "AT_RISK": "!  ", "ORPHANED": "?  ", "VIOLATED": "X  "}
@@ -91,6 +95,10 @@ def main(argv=None) -> int:
     p = sub.add_parser("report"); p.add_argument("-o", "--out", default="because-report.html")
     p = sub.add_parser("query"); p.add_argument("cypher")
     sub.add_parser("list")
+    p = sub.add_parser("doctor"); p.add_argument("--ci", action="store_true", help="exit 1 on any error finding")
+    p = sub.add_parser("impact"); p.add_argument("id")
+    p = sub.add_parser("history"); p.add_argument("id")
+    p = sub.add_parser("migrate"); p.add_argument("--apply", action="store_true")
     sub.add_parser("mcp")
     sub.add_parser("hook")
     a = ap.parse_args(argv)
@@ -186,6 +194,55 @@ def main(argv=None) -> int:
                 return 2
             with open_vault(root, read_only=True) as conn:
                 print(json.dumps(rows(conn, a.cypher), indent=2, default=str))
+        elif a.cmd == "doctor":
+            res = integrity.doctor(root)
+            if _print(res, a.json):
+                icon = {"error": "X ", "warning": "! ", "info": "i "}
+                for f in res["findings"]:
+                    print(f"{icon[f['level']]} {f['code']:<22} {f['message']}")
+                n = res["counts"]
+                print(f"\n{res['decisions']} active decisions: {n['error']} error(s), {n['warning']} warning(s), {n['info']} note(s)."
+                      + (" Vault is healthy." if res["healthy"] else ""))
+            if a.ci and not res["healthy"]:
+                return 1
+        elif a.cmd == "impact":
+            res = integrity.impact(root, a.id)
+            if _print(res, a.json):
+                print(res["summary"])
+                for d in res["downstream"]:
+                    print(f"  {'  ' * (d['hops'] - 1)}<- {d['id']} [{d['state']}, {d['severity']}] {d['title']}")
+                if res["builds_on"]:
+                    print("Builds on: " + ", ".join(f"{u['id']} {u['title']}" for u in res["builds_on"]))
+                if res["files_affected"]:
+                    print("Paths governed downstream: " + ", ".join(res["files_affected"]))
+        elif a.cmd == "history":
+            res = integrity.history(root, a.id)
+            if _print(res, a.json):
+                d = res["decision"]
+                print(f"{d['id']} {d['title']} [{d['state']}]")
+                for e in res["timeline"]:
+                    print(f"  {(e['at'] or '')[:10]}  {e['event']}{': ' + e['detail'] if e['detail'] else ''}")
+                for r in res["replaced"]:
+                    print(f"  replaced {r['id']} {r['title']}: {r['reason']}")
+                for c2 in res["note_commits"]:
+                    print(f"  note edit: {c2}")
+        elif a.cmd == "migrate":
+            moves = integrity.migrations(root)
+            if a.apply:
+                done = integrity.apply_migrations(root, moves)
+                if _print({"applied": done, "unresolved": [m for m in moves if not m["to"]]}, a.json):
+                    for m in done:
+                        print(f"re-anchored {m['id']}: {m['from']} -> {m['to']} ({m['how']})")
+                    for m in moves:
+                        if not m["to"]:
+                            print(f"no new home for {m['id']} {m['from']}: supersede or retire it")
+            elif _print(moves, a.json):
+                if not moves:
+                    print("Every anchor still points at existing code.")
+                for m in moves:
+                    print(f"{m['id']}: {m['from']} -> {m['to'] or '?'} ({m['how']})")
+                if any(m["to"] for m in moves):
+                    print("\nRun `because migrate --apply` to re-anchor these.")
         elif a.cmd == "list":
             with open_vault(root, read_only=True) as conn:
                 ds = model.load(conn, include_inactive=True)

@@ -11,8 +11,8 @@ id: D-2e02f
 kind: constraint
 name: D-2e02f Secrets come from AWS Secrets Manager
 rationale: Rotation happens in one place and no secret ever lands in git history.
-recorded_at: 2026-12-06T20:10:58+00:00
-recorded_commit: e72a867
+recorded_at: 2026-12-06T20:56:10+00:00
+recorded_commit: "7317724"
 severity: hard
 source: security review SEC-3
 state: active
@@ -21,7 +21,7 @@ ABOUT:
   - "[[Topic/security]]"
 ANCHORED_TO:
   - anchor_kind: file
-    hash: 869e697a4647b912
+    hash: 73b381d549faec1a
     symbol: ""
     target: "[[Path/k8s/deployment.yaml]]"
 DEPENDS_ON:

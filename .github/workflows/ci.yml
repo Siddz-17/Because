@@ -17,3 +17,9 @@ jobs:
           because --root examples/payments-api check --ci
           because --root examples/web-app check --ci
           because --root examples/infra check --ci
+      - name: Benchmark (fails on any missed violation or false alarm)
+        run: python bench/run.py --ci
+      - name: Lint
+        run: |
+          pip install ruff
+          ruff check because bench tests scripts

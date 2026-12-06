@@ -9,8 +9,11 @@ id: D-46b56
 kind: decision
 name: D-46b56 The Claude Code hook pauses only the first edit per file per session
 rationale: Agents don't reliably look decisions up on their own, but blocking every edit gets the hook disabled.
-recorded_at: 2026-12-04T00:00:09+00:00
-recorded_commit: ""
+recorded_at: 2026-12-06T20:50:30+00:00
+recorded_commit: "7317724"
+review_note: Reviewed after 0.2 changes (post-edit hook, injection screening, docstring-aware fingerprints); rule still holds.
+reviewed_at: 2026-12-06T20:56:22+00:00
+reviewed_commit: "7317724"
 severity: soft
 source: DLD author's report that agents skip decisions
 state: active
@@ -19,7 +22,7 @@ ABOUT:
   - "[[Topic/agents]]"
 ANCHORED_TO:
   - anchor_kind: symbol
-    hash: 54fe3732fb1920df
+    hash: 06f811c4ca14284b
     symbol: main
     target: "[[Path/because/hook.py]]"
 REJECTED:

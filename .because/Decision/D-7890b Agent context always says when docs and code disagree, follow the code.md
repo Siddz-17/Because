@@ -11,8 +11,11 @@ id: D-7890b
 kind: constraint
 name: D-7890b Agent context always says when docs and code disagree, follow the code
 rationale: Agents followed stale instruction files over the real code in about 90% of choices; one sentence flipped that (Xu and Wu, arXiv 2610.30571).
-recorded_at: 2026-12-04T00:00:09+00:00
-recorded_commit: ""
+recorded_at: 2026-12-06T20:50:30+00:00
+recorded_commit: "7317724"
+review_note: Reviewed after 0.2 changes (post-edit hook, injection screening, docstring-aware fingerprints); rule still holds.
+reviewed_at: 2026-12-06T20:56:22+00:00
+reviewed_commit: "7317724"
 severity: hard
 source: arXiv 2610.30571
 state: active
@@ -22,7 +25,7 @@ ABOUT:
   - "[[Topic/validity]]"
 ANCHORED_TO:
   - anchor_kind: symbol
-    hash: 82dc79011af6ed72
+    hash: 5481a0a8f737b549
     symbol: GUIDANCE
     target: "[[Path/because/context.py]]"
   - anchor_kind: symbol

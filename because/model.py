@@ -221,7 +221,8 @@ def _evaluate(root: Path, d: dict) -> dict:
         if kind == "missing":
             reasons.append(f"anchor {label} no longer exists")
             status = min(status, ORPHANED, key=_RANK.get)
-        elif a["hash"] and h != a["hash"]:
+        elif a["hash"] and h != a["hash"] and anc.legacy_fingerprint(
+                root, anc.Anchor(a["path"], a["symbol"] or "")) != a["hash"]:
             moved = gitops.commits_since(root, d.get("since_commit") or "", a["path"],
                                          d.get("since_time") or "")
             reasons.append(f"{label} changed since the decision was recorded or last confirmed"

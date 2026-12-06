@@ -10,8 +10,8 @@ id: D-8addc
 kind: decision
 name: D-8addc Pods set CPU and memory limits
 rationale: One leaking pod used to starve its neighbours on the same node.
-recorded_at: 2026-12-06T20:10:58+00:00
-recorded_commit: e72a867
+recorded_at: 2026-12-06T20:56:10+00:00
+recorded_commit: "7317724"
 severity: soft
 source: incident OPS-12
 state: active
@@ -21,7 +21,7 @@ ABOUT:
   - "[[Topic/reliability]]"
 ANCHORED_TO:
   - anchor_kind: file
-    hash: 869e697a4647b912
+    hash: 73b381d549faec1a
     symbol: ""
     target: "[[Path/k8s/deployment.yaml]]"
 DEPENDS_ON:

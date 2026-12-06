@@ -34,8 +34,16 @@ function qRaw(cypher) { return JSON.parse(S.db.execute(cypher, null)); }
 async function text(path) {
   if (S.cache.has(path)) return S.cache.get(path);
   const f = S.files.get(path); if (f == null) return null;
-  let t = typeof f === "string" ? f : (f.size > 2e6 ? "" : await f.text());
+  let t;
+  if (typeof f === "string") t = f;
+  else if (f.url) { try { const r = await fetch(f.url); t = r.ok ? await r.text() : ""; } catch { t = ""; } }
+  else t = f.size > 2e6 ? "" : await f.text();
   S.cache.set(path, t); return t;
+}
+// fetch many files at once (GitHub imports read lazily; this keeps checks fast)
+async function prefetch(paths, n = 8) {
+  const todo = paths.filter(p => !S.cache.has(p) && S.files.get(p)?.url);
+  for (let i = 0; i < todo.length; i += n) await Promise.all(todo.slice(i, i + n).map(text));
 }
 const exists = p => S.files.has(p) || [...S.files.keys()].some(k => k.startsWith(p + "/"));
 function globRx(glob) {
@@ -66,6 +74,7 @@ function parseNote(path, body) {
 async function buildGraph() {
   await engine();
   const notes = [];
+  await prefetch([...S.files.keys()].filter(p => p.startsWith(".because/") && p.endsWith(".md")));
   for (const p of S.files.keys()) if (p.startsWith(".because/") && p.endsWith(".md") && !/(^|\/)(index|log)\.md$/.test(p)) {
     try { const n = parseNote(p, await text(p)); if (n && n.label !== "Meta") notes.push(n); } catch (e) { console.warn("note", p, e); }
   }
@@ -104,8 +113,9 @@ async function runCheck(check) {
   if (!m) return { check, ok: false, ev: ["can't parse this check"] };
   let rx; try { rx = pyRx(m[2]); } catch { return { check, ok: false, ev: ["bad regular expression"] }; }
   const g = globRx(m[3]), hits = [];
-  for (const p of [...S.files.keys()].sort()) {
-    if (!g.test(p) || SKIP.test(p) || p.startsWith(".because/")) continue;
+  const matched = [...S.files.keys()].sort().filter(p => g.test(p) && !SKIP.test(p) && !p.startsWith(".because/"));
+  await prefetch(matched);
+  for (const p of matched) {
     const lines = (await text(p) || "").split("\n");
     for (let i = 0; i < lines.length; i++) if (rx.test(lines[i])) { hits.push(`${p}:${i + 1}: ${lines[i].trim().slice(0, 90)}`); if (m[1] === "present" || hits.length >= 3) break; }
     if ((m[1] === "present" && hits.length) || hits.length >= 3) break;
@@ -156,10 +166,27 @@ function card(d, open = false) {
 function renderCheck() {
   const j = S.judged, c = k => j.filter(d => d.status === k).length;
   $("#sum").innerHTML = j.length ? `<b>${c("VALID")}/${j.length}</b> decisions verified against the code${c("VIOLATED") ? ` · <span class="t-VIOLATED">${c("VIOLATED")} violated</span>` : ""}${c("ORPHANED") ? ` · <span class="t-ORPHANED">${c("ORPHANED")} orphaned</span>` : ""}${c("AT_RISK") ? ` · <span class="t-AT_RISK">${c("AT_RISK")} at risk</span>` : ""}` : "No active decisions yet.";
-  $("#checkList").innerHTML = j.length ? j.map((d, i) => card(d, i === 0 && d.status !== "VALID")).join("") :
-    `<div class="empty"><p><b>No decision vault in this folder.</b></p><p>Record your first decision in the Record tab, or install the CLI (see below) and run <code>because init</code> in your repo.</p></div>`;
-  $("#breakBtn").hidden = !S.breakage; if (S.breakage) $("#breakBtn").textContent = S.broken ? "Revert the commit" : S.breakage.label;
+  const f = S.filter || (S.filter = { status: "ALL", text: "" });
+  const statuses = ["VALID", "DRIFTED", "VIOLATED", "ORPHANED", "AT_RISK"].filter(k => c(k));
+  if (f.status !== "ALL" && !statuses.includes(f.status)) f.status = "ALL";
+  $("#filters").hidden = j.length < 4;
+  $("#statusChips").innerHTML = [["ALL", j.length], ...statuses.map(k => [k, c(k)])].map(([k, n]) =>
+    `<button class="btn" type="button" data-status="${k}" aria-pressed="${f.status === k}">${k === "ALL" ? "All" : k.replace("_", " ").toLowerCase()} ${n}</button>`).join("");
+  const needle = f.text.trim().toLowerCase();
+  const hay = d => [d.id, d.title, d.choice, d.why, d.context, ...(d.anchors || []).map(a => a.path + "#" + (a.symbol || "")),
+    ...(d.rejected || []).map(r => r.text + " " + r.reason)].join(" ").toLowerCase();
+  const shown = j.filter(d => (f.status === "ALL" || d.status === f.status) && (!needle || hay(d).includes(needle)));
+  if (!j.length) {
+    $("#checkList").innerHTML = `<div class="empty"><p><b>No decision vault in this folder.</b></p><p>Record your first decision in the Record tab, or install the CLI (see below) and run <code>because init</code> in your repo.</p></div>`;
+  } else if (!shown.length) {
+    $("#checkList").innerHTML = `<div class="empty"><p>No decisions match. <button class="btn" type="button" id="clearFilter">Clear filters</button></p></div>`;
+    $("#clearFilter").onclick = () => { f.status = "ALL"; f.text = ""; $("#dfind").value = ""; renderCheck(); };
+  } else {
+    $("#checkList").innerHTML = shown.map((d, i) => card(d, i === 0 && d.status !== "VALID")).join("");
+  }
+  breakBtn();
 }
+function breakBtn() { $("#breakBtn").hidden = !S.breakage; if (S.breakage) $("#breakBtn").textContent = S.broken ? "Revert the commit" : S.breakage.label; }
 function renderGraph() {
   const s = $("#graph"), fig = s.parentElement, W = fig.clientWidth; if (!W || !S.ready) return;
   const all = S.all || [], ids = new Set(all.map(d => d.id));
@@ -315,6 +342,48 @@ async function loadFolder(list) {
   document.querySelectorAll("#demos button").forEach(b => b.setAttribute("aria-pressed", "false")); resetRecord();
   const notes = await buildGraph(); await refresh(notes ? "" : "no .because vault yet"); setBusy(""); show("check");
 }
+const BINARY = /\.(png|jpe?g|gif|webp|ico|bmp|pdf|zip|gz|tgz|bz2|7z|jar|war|class|exe|dll|so|dylib|bin|wasm|woff2?|ttf|otf|eot|mp[34]|mov|avi|webm|wav|ogg|psd|sketch|fig|parquet|pkl|pt|onnx|h5|db|sqlite)$/i;
+function parseRepo(s) {
+  const m = String(s).trim().replace(/\.git$/, "").replace(/^https?:\/\//, "").replace(/^github\.com\//, "")
+    .match(/^([\w.-]+)\/([\w.-]+)(?:\/tree\/([^/]+)(?:\/(.+?))?)?\/?$/);
+  return m && { owner: m[1], repo: m[2], ref: m[3] || "", sub: (m[4] || "").replace(/\/$/, "") };
+}
+async function gh(path) {
+  let r;
+  try { r = await fetch(`https://api.github.com${path}`, { headers: { Accept: "application/vnd.github+json" } }); }
+  catch { throw new Error("couldn't reach GitHub from this page. In a sandboxed preview, use “Open a folder on this computer” instead; on the hosted site, check your connection."); }
+  if (r.status === 404) throw new Error("repository not found. It may be private: for private code, clone it and use “Open a folder on this computer”.");
+  if (r.status === 403 || r.status === 429) {
+    const reset = +r.headers.get("x-ratelimit-reset"); const mins = reset ? Math.max(1, Math.round((reset * 1000 - Date.now()) / 60000)) : null;
+    throw new Error(`GitHub's limit for anonymous requests was reached${mins ? `; try again in about ${mins} min` : ""}, or open a local clone instead.`);
+  }
+  if (!r.ok) throw new Error(`GitHub answered ${r.status}.`);
+  return r.json();
+}
+async function loadGitHub(input) {
+  const spec = parseRepo(input);
+  if (!spec) { $("#status").textContent = "Paste a repository like github.com/owner/repo or owner/repo."; return; }
+  const { owner, repo, sub } = spec; let ref = spec.ref;
+  setBusy(`Fetching ${owner}/${repo} from GitHub…`);
+  try {
+    if (!ref) ref = (await gh(`/repos/${owner}/${repo}`)).default_branch;
+    const tree = await gh(`/repos/${owner}/${repo}/git/trees/${encodeURIComponent(ref)}?recursive=1`);
+    const pre = sub ? sub + "/" : "", files = new Map();
+    for (const t of tree.tree || []) {
+      if (t.type !== "blob" || (pre && !t.path.startsWith(pre))) continue;
+      const rel = t.path.slice(pre.length);
+      if (SKIP.test(rel) || BINARY.test(rel) || t.size > 1.5e6 || /(^|\/)\.relate\//.test(rel)) continue;
+      files.set(rel, { url: `https://raw.githubusercontent.com/${owner}/${repo}/${encodeURIComponent(ref)}/${t.path.split("/").map(encodeURIComponent).join("/")}`, size: t.size });
+      if (files.size >= 6000) break;
+    }
+    if (!files.size) throw new Error(sub ? `nothing found under ${sub}/ on ${ref}.` : "the repository has no readable text files.");
+    S.files = files; S.cache = new Map(); S.name = `${owner}/${repo}${sub ? "/" + sub : ""}`; S.demo = false; S.sel = null; S.broken = false; S.breakage = null;
+    S.label = `GitHub, ${ref}${tree.truncated || files.size >= 6000 ? ", large repo: first 6,000 files" : ""}`;
+    document.querySelectorAll("#demos button").forEach(b => b.setAttribute("aria-pressed", "false")); resetRecord();
+    const notes = await buildGraph(); await refresh(notes ? S.label : S.label + ", no .because vault yet"); setBusy(""); show("check");
+    try { const u = new URL(location.href); u.searchParams.set("repo", S.name); history.replaceState(null, "", u); } catch {}
+  } catch (e) { setBusy(""); $("#status").textContent = `Couldn't import ${owner}/${repo}: ${e.message}`; }
+}
 function setBusy(m) { $("#busy").textContent = m; $("#busy").hidden = !m; }
 function show(tab) {
   document.querySelectorAll("[role=tab]").forEach(t => t.setAttribute("aria-selected", String(t.dataset.tab === tab)));
@@ -328,12 +397,15 @@ $("#tabs").addEventListener("keydown", e => { const tabs = [...document.querySel
 S.demos = [];
 $("#folder").addEventListener("change", e => loadFolder(e.target.files).catch(err => { setBusy(""); $("#status").textContent = "Couldn't read that folder: " + err.message; }));
 $("#recheck").addEventListener("click", async () => { await refresh(); });
+$("#dfind").addEventListener("input", e => { (S.filter ||= { status: "ALL", text: "" }).text = e.target.value; renderCheck(); });
+$("#statusChips").addEventListener("click", e => { const b = e.target.closest("[data-status]"); if (!b) return; (S.filter ||= { status: "ALL", text: "" }).status = b.dataset.status; renderCheck(); });
 $("#breakBtn").addEventListener("click", async () => {
   const b = S.breakage; if (!b) return; const t = await text(b.file);
   if (!S.broken) { S.orig = t; S.cache.set(b.file, b.edits.reduce((s, [x, y]) => s.replace(x, y), t)); }
   else S.cache.set(b.file, S.orig);
   S.broken = !S.broken; await refresh(S.broken ? `${b.file} edited in your browser` : S.label);
 });
+$("#ghForm").addEventListener("submit", e => { e.preventDefault(); loadGitHub($("#ghUrl").value); });
 $("#fileFilter").addEventListener("input", renderFiles);
 $("#code").addEventListener("input", () => { if (S.sel) S.cache.set(S.sel, $("#code").value); $("#codeNote").textContent = "Edited in your browser only. Press Re-check to see what your change breaks."; });
 $("#recheck2").addEventListener("click", async () => { await refresh("re-checked your edits"); show("check"); });
@@ -362,5 +434,7 @@ fetch("demos/index.json").then(r => r.json()).then(list => {
   S.demos = list;
   $("#demos").innerHTML = list.map(d => `<button class="btn" type="button" data-id="${esc(d.id)}" aria-pressed="false"><b>${esc(d.title)}</b><span>${esc(d.stack)}</span></button>`).join("");
   $("#demos").querySelectorAll("button").forEach(b => b.addEventListener("click", () => loadDemo(b.dataset.id).catch(err => { setBusy(""); $("#status").textContent = "Couldn't load that demo: " + err.message; })));
+  let start = null; try { start = new URLSearchParams(location.search).get("repo"); } catch {}
+  if (start) { $("#ghUrl").value = start; return engine().then(() => loadGitHub(start)); }
   return loadDemo(list[0].id);
 }).catch(err => { setBusy(""); $("#status").textContent = "Couldn't start the engine: " + err.message; console.error(err); });

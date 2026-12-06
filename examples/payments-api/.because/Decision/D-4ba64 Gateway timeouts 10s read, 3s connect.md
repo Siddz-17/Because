@@ -10,8 +10,8 @@ id: D-4ba64
 kind: decision
 name: D-4ba64 Gateway timeouts 10s read, 3s connect
 rationale: Gateway p99.9 is 7s; 10s avoids cutting off slow successes while bounding worker time.
-recorded_at: 2026-12-04T00:00:09+00:00
-recorded_commit: ""
+recorded_at: 2026-12-06T20:56:10+00:00
+recorded_commit: "7317724"
 severity: soft
 source: INC-88 follow-up
 state: active

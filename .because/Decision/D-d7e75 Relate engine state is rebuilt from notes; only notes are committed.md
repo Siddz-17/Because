@@ -12,8 +12,8 @@ id: D-d7e75
 kind: decision
 name: D-d7e75 Relate engine state is rebuilt from notes; only notes are committed
 rationale: manifest.json conflicted on every two-branch merge, and the generated index.md/log.md notes changed whenever the vault was opened. With engine state and generated notes gitignored, merges only touch real notes and reading a fresh clone leaves git clean.
-recorded_at: 2026-12-04T00:00:09+00:00
-recorded_commit: ""
+recorded_at: 2026-12-06T20:50:30+00:00
+recorded_commit: "7317724"
 severity: hard
 source: merge test, see tests/test_because.py::test_rebuild_from_notes_alone
 state: active

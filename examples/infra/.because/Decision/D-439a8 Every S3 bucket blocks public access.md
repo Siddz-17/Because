@@ -11,8 +11,8 @@ id: D-439a8
 kind: constraint
 name: D-439a8 Every S3 bucket blocks public access
 rationale: A public bucket is the most common cloud data leak; making it structural beats reviewing ACLs.
-recorded_at: 2026-12-06T20:10:58+00:00
-recorded_commit: e72a867
+recorded_at: 2026-12-06T20:56:10+00:00
+recorded_commit: "7317724"
 severity: hard
 source: audit 2025-Q4
 state: active
@@ -22,7 +22,7 @@ ABOUT:
   - "[[Topic/storage]]"
 ANCHORED_TO:
   - anchor_kind: file
-    hash: c31d7a6bfddd7bf3
+    hash: 17a5c011ce2d2a30
     symbol: ""
     target: "[[Path/infra/s3.tf]]"
 REJECTED:

@@ -11,8 +11,8 @@ id: D-dfa74
 kind: decision
 name: D-dfa74 The vault is a Relate directory store with the Markdown codec
 rationale: The same files are a Cypher graph for agents and readable, reviewable, mergeable Markdown for people. Decisions change in PRs like code does.
-recorded_at: 2026-12-04T00:00:09+00:00
-recorded_commit: ""
+recorded_at: 2026-12-06T20:50:30+00:00
+recorded_commit: "7317724"
 severity: hard
 source: design
 state: active

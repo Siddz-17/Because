@@ -9,8 +9,8 @@ id: D-c5607
 kind: decision
 name: D-c5607 Redux Toolkit holds global state
 rationale: The team knew Redux and the devtools are good.
-recorded_at: 2026-12-06T20:10:58+00:00
-recorded_commit: e72a867
+recorded_at: 2026-12-06T20:56:10+00:00
+recorded_commit: "7317724"
 severity: soft
 source: initial setup
 state: superseded

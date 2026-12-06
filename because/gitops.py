@@ -49,3 +49,25 @@ def log_with_trailers(root: Path, since: str = "") -> list[dict]:
         files = _git(root, "show", "--name-only", "--format=", sha).splitlines()
         commits.append({"sha": sha, "author": author, "body": body, "files": [f for f in files if f]})
     return commits
+
+
+def file_log(root: Path, path: str, limit: int = 10) -> list[str]:
+    """Commits that changed a file (following renames): who edited a decision note, and when."""
+    out = _git(root, "log", f"-{limit}", "--follow", "--format=%h %ad %an: %s", "--date=short", "--", path)
+    return [l for l in out.splitlines() if l]
+
+
+def renames(root: Path) -> dict[str, str]:
+    """old path -> newest path, from every rename git detected in history (and the working tree)."""
+    mapping: dict[str, str] = {}
+    log = _git(root, "log", "--reverse", "-M", "--diff-filter=R", "--name-status", "--format=")
+    staged = _git(root, "diff", "-M", "--name-status", "--diff-filter=R", "HEAD")
+    for line in (log + "\n" + staged).splitlines():
+        parts = line.split("\t")
+        if len(parts) == 3 and parts[0].startswith("R"):
+            old, new = parts[1], parts[2]
+            for k, v in list(mapping.items()):
+                if v == old:
+                    mapping[k] = new
+            mapping[old] = new
+    return mapping

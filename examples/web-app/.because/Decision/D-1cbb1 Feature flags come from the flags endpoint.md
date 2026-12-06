@@ -10,8 +10,8 @@ id: D-1cbb1
 kind: decision
 name: D-1cbb1 Feature flags come from the flags endpoint
 rationale: Product can flip features without a deploy; defaults keep the app working offline.
-recorded_at: 2026-12-06T20:10:58+00:00
-recorded_commit: e72a867
+recorded_at: 2026-12-06T20:56:10+00:00
+recorded_commit: "7317724"
 severity: soft
 source: "PR #22"
 state: active
@@ -20,7 +20,7 @@ ABOUT:
   - "[[Topic/release]]"
 ANCHORED_TO:
   - anchor_kind: file
-    hash: 25d178ca1a22d4ea
+    hash: bf071541a12755be
     symbol: ""
     target: "[[Path/src/flags.ts]]"
 DEPENDS_ON:

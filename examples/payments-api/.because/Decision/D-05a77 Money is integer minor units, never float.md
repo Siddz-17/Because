@@ -12,8 +12,8 @@ id: D-05a77
 kind: constraint
 name: D-05a77 Money is integer minor units, never float
 rationale: Binary floats cannot represent 0.10 exactly; a ledger must sum to the cent.
-recorded_at: 2026-12-04T00:00:09+00:00
-recorded_commit: ""
+recorded_at: 2026-12-06T20:56:09+00:00
+recorded_commit: "7317724"
 severity: hard
 source: design review 2026-03
 state: active
@@ -27,7 +27,7 @@ ANCHORED_TO:
     symbol: Money
     target: "[[Path/src/common/money.py]]"
   - anchor_kind: file
-    hash: f3bf635fab9dcc24
+    hash: 0b837622c8c438db
     symbol: ""
     target: "[[Path/src/db/schema.sql]]"
 DEPENDS_ON:

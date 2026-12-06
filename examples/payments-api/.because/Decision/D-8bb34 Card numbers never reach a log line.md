@@ -11,8 +11,8 @@ id: D-8bb34
 kind: constraint
 name: D-8bb34 Card numbers never reach a log line
 rationale: "PCI DSS scope: a PAN in logs puts the whole log pipeline in audit scope."
-recorded_at: 2026-12-04T00:00:09+00:00
-recorded_commit: ""
+recorded_at: 2026-12-06T20:56:10+00:00
+recorded_commit: "7317724"
 severity: hard
 source: security review SEC-12
 state: active

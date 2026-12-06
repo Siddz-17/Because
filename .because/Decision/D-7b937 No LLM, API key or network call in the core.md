@@ -11,8 +11,8 @@ id: D-7b937
 kind: constraint
 name: D-7b937 No LLM, API key or network call in the core
 rationale: Judges and teams must be able to clone and run it; decisions often contain incident and security details that should not leave the machine.
-recorded_at: 2026-12-04T00:00:09+00:00
-recorded_commit: ""
+recorded_at: 2026-12-06T20:50:30+00:00
+recorded_commit: "7317724"
 severity: hard
 source: design
 state: active

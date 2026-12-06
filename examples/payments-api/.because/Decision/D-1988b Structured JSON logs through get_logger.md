@@ -11,8 +11,8 @@ id: D-1988b
 kind: convention
 name: D-1988b Structured JSON logs through get_logger
 rationale: Loki parses JSON lines; ad-hoc prints were unsearchable during INC-88.
-recorded_at: 2026-12-04T00:00:09+00:00
-recorded_commit: ""
+recorded_at: 2026-12-06T20:56:10+00:00
+recorded_commit: "7317724"
 severity: soft
 source: incident INC-88 postmortem
 state: active

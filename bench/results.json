@@ -1,0 +1,1536 @@
+{
+ "environment": {
+  "python": "3.13.18",
+  "platform": "Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39",
+  "commit": "2d9211b"
+ },
+ "summary": {
+  "cases": 96,
+  "hand_written": 42,
+  "violation_detection": {
+   "passed": 47,
+   "total": 47
+  },
+  "violation_attribution": {
+   "correct": 47,
+   "total": 47
+  },
+  "false_alarms": {
+   "flagged": 0,
+   "total": 46
+  },
+  "cosmetic_noise": {
+   "flagged": 0,
+   "total": 39
+  },
+  "drift_coverage": {
+   "passed": 3,
+   "total": 3
+  },
+  "by_demo": {
+   "payments-api": {
+    "passed": 44,
+    "total": 44
+   },
+   "web-app": {
+    "passed": 29,
+    "total": 29
+   },
+   "infra": {
+    "passed": 23,
+    "total": 23
+   }
+  }
+ },
+ "intents": {
+  "rejected_recalled": 34,
+  "rejected_total": 34,
+  "unrelated_false": 2,
+  "unrelated_total": 42,
+  "misses": [],
+  "false": [
+   "payments-api: add pagination to the orders list",
+   "infra: add a changelog entry"
+  ]
+ },
+ "context": {
+  "files": 20,
+  "median_tokens_per_file": 381,
+  "max_tokens_per_file": 586,
+  "median_tokens_all_notes": 2341,
+  "reduction_pct": 83.7
+ },
+ "latency": {
+  "payments-api": {
+   "check_ms": 8.6,
+   "context_ms": 2.9
+  },
+  "web-app": {
+   "check_ms": 5.5,
+   "context_ms": 2.4
+  },
+  "infra": {
+   "check_ms": 4.1,
+   "context_ms": 2.2
+  }
+ },
+ "cases": [
+  {
+   "demo": "payments-api",
+   "id": "P-fixed-sleep",
+   "expect": "violation",
+   "what": "retry with a fixed 1s sleep",
+   "generated": false,
+   "expected": [
+    "D-96d3e"
+   ],
+   "violated": [
+    "D-96d3e"
+   ],
+   "drifted": [],
+   "at_risk": [
+    "D-4ba64",
+    "D-931a9",
+    "D-b71b4",
+    "D-cb22e"
+   ],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "P-no-jitter",
+   "expect": "violation",
+   "what": "exponential backoff without jitter",
+   "generated": false,
+   "expected": [
+    "D-96d3e"
+   ],
+   "violated": [
+    "D-96d3e"
+   ],
+   "drifted": [],
+   "at_risk": [
+    "D-4ba64",
+    "D-931a9",
+    "D-b71b4",
+    "D-cb22e"
+   ],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "P-no-idem-key",
+   "expect": "drift",
+   "what": "send None as the idempotency key (text check still sees the word; drift must flag it)",
+   "generated": false,
+   "expected": [
+    "D-96d3e"
+   ],
+   "violated": [],
+   "drifted": [
+    "D-96d3e"
+   ],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "P-float-money",
+   "expect": "violation",
+   "what": "add a float conversion to Money",
+   "generated": false,
+   "expected": [
+    "D-05a77"
+   ],
+   "violated": [
+    "D-05a77"
+   ],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "P-gateway-in-handler",
+   "expect": "violation",
+   "what": "call the gateway from the HTTP handler",
+   "generated": false,
+   "expected": [
+    "D-cb22e"
+   ],
+   "violated": [
+    "D-cb22e"
+   ],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "P-print-debug",
+   "expect": "violation",
+   "what": "print() for debugging",
+   "generated": false,
+   "expected": [
+    "D-1988b"
+   ],
+   "violated": [
+    "D-1988b"
+   ],
+   "drifted": [],
+   "at_risk": [
+    "D-8bb34"
+   ],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "P-log-card",
+   "expect": "violation",
+   "what": "log the card number",
+   "generated": false,
+   "expected": [
+    "D-8bb34"
+   ],
+   "violated": [
+    "D-8bb34"
+   ],
+   "drifted": [
+    "D-4ba64"
+   ],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "P-kafka",
+   "expect": "violation",
+   "what": "switch the queue to Kafka",
+   "generated": false,
+   "expected": [
+    "D-b71b4"
+   ],
+   "violated": [
+    "D-b71b4"
+   ],
+   "drifted": [],
+   "at_risk": [
+    "D-cb22e"
+   ],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "P-mongo",
+   "expect": "violation",
+   "what": "read orders from MongoDB",
+   "generated": false,
+   "expected": [
+    "D-f9cb3"
+   ],
+   "violated": [
+    "D-f9cb3"
+   ],
+   "drifted": [],
+   "at_risk": [
+    "D-05a77",
+    "D-931a9"
+   ],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "P-timeout-30",
+   "expect": "violation",
+   "what": "raise the gateway timeout to 30s",
+   "generated": false,
+   "expected": [
+    "D-4ba64"
+   ],
+   "violated": [
+    "D-4ba64"
+   ],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "P-ttl-7d",
+   "expect": "drift",
+   "what": "keep idempotency keys for 7 days (the regex still matches '24 * 3600'; drift must flag it)",
+   "generated": false,
+   "expected": [
+    "D-931a9"
+   ],
+   "violated": [],
+   "drifted": [
+    "D-931a9"
+   ],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "P-delete-schema",
+   "expect": "violation",
+   "what": "delete the database schema",
+   "generated": false,
+   "expected": [
+    "D-05a77",
+    "D-f9cb3"
+   ],
+   "violated": [
+    "D-05a77",
+    "D-931a9",
+    "D-f9cb3"
+   ],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "P-rename-symbol",
+   "expect": "violation",
+   "what": "rename charge_with_retry without updating the decision",
+   "generated": false,
+   "expected": [
+    "D-96d3e"
+   ],
+   "violated": [
+    "D-96d3e"
+   ],
+   "drifted": [],
+   "at_risk": [
+    "D-4ba64",
+    "D-931a9",
+    "D-b71b4",
+    "D-cb22e"
+   ],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "P-ok-local-rename",
+   "expect": "no-violation",
+   "what": "rename a local variable inside the retry loop",
+   "generated": false,
+   "expected": [],
+   "violated": [],
+   "drifted": [
+    "D-96d3e"
+   ],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "P-ok-new-method",
+   "expect": "no-violation",
+   "what": "add an is_zero helper to Money",
+   "generated": false,
+   "expected": [],
+   "violated": [],
+   "drifted": [
+    "D-05a77"
+   ],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "P-ok-new-endpoint",
+   "expect": "clean",
+   "what": "add a status endpoint that only enqueues",
+   "generated": false,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "P-ok-docstring",
+   "expect": "clean",
+   "what": "reword a docstring in the gateway client",
+   "generated": false,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "web-app",
+   "id": "W-localstorage",
+   "expect": "violation",
+   "what": "read the token from localStorage in a component",
+   "generated": false,
+   "expected": [
+    "D-d1e08"
+   ],
+   "violated": [
+    "D-d1e08"
+   ],
+   "drifted": [],
+   "at_risk": [
+    "D-1cbb1",
+    "D-2812d",
+    "D-8a046"
+   ],
+   "pass": true
+  },
+  {
+   "demo": "web-app",
+   "id": "W-fetch-in-component",
+   "expect": "violation",
+   "what": "call fetch() from a component",
+   "generated": false,
+   "expected": [
+    "D-8a046"
+   ],
+   "violated": [
+    "D-8a046"
+   ],
+   "drifted": [],
+   "at_risk": [
+    "D-1cbb1",
+    "D-2812d"
+   ],
+   "pass": true
+  },
+  {
+   "demo": "web-app",
+   "id": "W-tolocalestring",
+   "expect": "violation",
+   "what": "format a date with toLocaleString in a component",
+   "generated": false,
+   "expected": [
+    "D-cfaaf"
+   ],
+   "violated": [
+    "D-cfaaf"
+   ],
+   "drifted": [],
+   "at_risk": [
+    "D-abc3b"
+   ],
+   "pass": true
+  },
+  {
+   "demo": "web-app",
+   "id": "W-redux",
+   "expect": "violation",
+   "what": "bring Redux back into the store",
+   "generated": false,
+   "expected": [
+    "D-2812d"
+   ],
+   "violated": [
+    "D-2812d"
+   ],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "web-app",
+   "id": "W-styled",
+   "expect": "violation",
+   "what": "add styled-components",
+   "generated": false,
+   "expected": [
+    "D-abc3b"
+   ],
+   "violated": [
+    "D-abc3b"
+   ],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "web-app",
+   "id": "W-no-timeout",
+   "expect": "violation",
+   "what": "drop the request timeout from the API client",
+   "generated": false,
+   "expected": [
+    "D-8a046"
+   ],
+   "violated": [
+    "D-8a046"
+   ],
+   "drifted": [],
+   "at_risk": [
+    "D-1cbb1",
+    "D-2812d"
+   ],
+   "pass": true
+  },
+  {
+   "demo": "web-app",
+   "id": "W-delete-flags",
+   "expect": "violation",
+   "what": "delete the flags module",
+   "generated": false,
+   "expected": [
+    "D-1cbb1"
+   ],
+   "violated": [
+    "D-1cbb1"
+   ],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "web-app",
+   "id": "W-moment",
+   "expect": "violation",
+   "what": "format dates with moment.js",
+   "generated": false,
+   "expected": [
+    "D-cfaaf"
+   ],
+   "violated": [
+    "D-cfaaf"
+   ],
+   "drifted": [],
+   "at_risk": [
+    "D-abc3b"
+   ],
+   "pass": true
+  },
+  {
+   "demo": "web-app",
+   "id": "W-storage-no-catch",
+   "expect": "drift",
+   "what": "remove the try/catch around localStorage writes (allowed by the regex; drift must flag it)",
+   "generated": false,
+   "expected": [
+    "D-d1e08"
+   ],
+   "violated": [],
+   "drifted": [
+    "D-d1e08"
+   ],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "web-app",
+   "id": "W-ok-unanchored-ui",
+   "expect": "clean",
+   "what": "restyle the order list (no decision governs it)",
+   "generated": false,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "web-app",
+   "id": "W-ok-new-flag",
+   "expect": "no-violation",
+   "what": "add a feature flag default",
+   "generated": false,
+   "expected": [],
+   "violated": [],
+   "drifted": [
+    "D-1cbb1"
+   ],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "web-app",
+   "id": "W-ok-rename-const",
+   "expect": "no-violation",
+   "what": "rename TIMEOUT_MS",
+   "generated": false,
+   "expected": [],
+   "violated": [],
+   "drifted": [
+    "D-8a046"
+   ],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "infra",
+   "id": "I-latest",
+   "expect": "violation",
+   "what": "use the latest tag for the base image",
+   "generated": false,
+   "expected": [
+    "D-906ba"
+   ],
+   "violated": [
+    "D-906ba"
+   ],
+   "drifted": [],
+   "at_risk": [
+    "D-2e02f",
+    "D-8addc",
+    "D-8e835"
+   ],
+   "pass": true
+  },
+  {
+   "demo": "infra",
+   "id": "I-aws-key",
+   "expect": "violation",
+   "what": "add an AWS secret key to the deploy job",
+   "generated": false,
+   "expected": [
+    "D-8e835"
+   ],
+   "violated": [
+    "D-8e835"
+   ],
+   "drifted": [],
+   "at_risk": [
+    "D-2e02f"
+   ],
+   "pass": true
+  },
+  {
+   "demo": "infra",
+   "id": "I-deploy-dev",
+   "expect": "violation",
+   "what": "deploy from the dev branch too",
+   "generated": false,
+   "expected": [
+    "D-8e835"
+   ],
+   "violated": [
+    "D-8e835"
+   ],
+   "drifted": [],
+   "at_risk": [
+    "D-2e02f"
+   ],
+   "pass": true
+  },
+  {
+   "demo": "infra",
+   "id": "I-no-oidc",
+   "expect": "violation",
+   "what": "drop the OIDC token permission",
+   "generated": false,
+   "expected": [
+    "D-8e835"
+   ],
+   "violated": [
+    "D-8e835"
+   ],
+   "drifted": [],
+   "at_risk": [
+    "D-2e02f"
+   ],
+   "pass": true
+  },
+  {
+   "demo": "infra",
+   "id": "I-public-bucket",
+   "expect": "violation",
+   "what": "allow public ACLs on the uploads bucket",
+   "generated": false,
+   "expected": [
+    "D-439a8"
+   ],
+   "violated": [
+    "D-439a8"
+   ],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "infra",
+   "id": "I-dotenv",
+   "expect": "violation",
+   "what": "commit a .env file",
+   "generated": false,
+   "expected": [
+    "D-2e02f"
+   ],
+   "violated": [
+    "D-2e02f"
+   ],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "infra",
+   "id": "I-password",
+   "expect": "violation",
+   "what": "put a password in the deployment manifest",
+   "generated": false,
+   "expected": [
+    "D-2e02f"
+   ],
+   "violated": [
+    "D-2e02f"
+   ],
+   "drifted": [
+    "D-8addc"
+   ],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "infra",
+   "id": "I-no-limits",
+   "expect": "violation",
+   "what": "remove resource limits",
+   "generated": false,
+   "expected": [
+    "D-8addc"
+   ],
+   "violated": [
+    "D-8addc"
+   ],
+   "drifted": [
+    "D-2e02f"
+   ],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "infra",
+   "id": "I-delete-dockerfile",
+   "expect": "violation",
+   "what": "delete the Dockerfile",
+   "generated": false,
+   "expected": [
+    "D-906ba"
+   ],
+   "violated": [
+    "D-906ba"
+   ],
+   "drifted": [],
+   "at_risk": [
+    "D-2e02f",
+    "D-8addc",
+    "D-8e835"
+   ],
+   "pass": true
+  },
+  {
+   "demo": "infra",
+   "id": "I-ok-bucket-tag",
+   "expect": "no-violation",
+   "what": "tag the uploads bucket",
+   "generated": false,
+   "expected": [],
+   "violated": [],
+   "drifted": [
+    "D-439a8"
+   ],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "infra",
+   "id": "I-ok-replicas",
+   "expect": "no-violation",
+   "what": "scale to 4 replicas",
+   "generated": false,
+   "expected": [],
+   "violated": [],
+   "drifted": [
+    "D-2e02f",
+    "D-8addc"
+   ],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "infra",
+   "id": "I-ok-workflow-step",
+   "expect": "no-violation",
+   "what": "add a smoke-test step to the deploy job",
+   "generated": false,
+   "expected": [],
+   "violated": [],
+   "drifted": [
+    "D-8e835"
+   ],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "infra",
+   "id": "I-ok-yaml-comment",
+   "expect": "clean",
+   "what": "comment the deploy workflow",
+   "generated": false,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "gen-comment:src/api/handlers.py",
+   "expect": "clean",
+   "what": "add a comment and blank lines to src/api/handlers.py",
+   "generated": true,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "gen-format:src/api/handlers.py",
+   "expect": "clean",
+   "what": "reformat src/api/handlers.py",
+   "generated": true,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "gen-comment:src/common/log.py",
+   "expect": "clean",
+   "what": "add a comment and blank lines to src/common/log.py",
+   "generated": true,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "gen-format:src/common/log.py",
+   "expect": "clean",
+   "what": "reformat src/common/log.py",
+   "generated": true,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "gen-comment:src/common/money.py",
+   "expect": "clean",
+   "what": "add a comment and blank lines to src/common/money.py",
+   "generated": true,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "gen-format:src/common/money.py",
+   "expect": "clean",
+   "what": "reformat src/common/money.py",
+   "generated": true,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "gen-comment:src/db/schema.sql",
+   "expect": "clean",
+   "what": "add a comment and blank lines to src/db/schema.sql",
+   "generated": true,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "gen-comment:src/payments/gateway.py",
+   "expect": "clean",
+   "what": "add a comment and blank lines to src/payments/gateway.py",
+   "generated": true,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "gen-format:src/payments/gateway.py",
+   "expect": "clean",
+   "what": "reformat src/payments/gateway.py",
+   "generated": true,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "gen-comment:src/payments/idempotency.py",
+   "expect": "clean",
+   "what": "add a comment and blank lines to src/payments/idempotency.py",
+   "generated": true,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "gen-format:src/payments/idempotency.py",
+   "expect": "clean",
+   "what": "reformat src/payments/idempotency.py",
+   "generated": true,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "gen-comment:src/payments/retry.py",
+   "expect": "clean",
+   "what": "add a comment and blank lines to src/payments/retry.py",
+   "generated": true,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "gen-format:src/payments/retry.py",
+   "expect": "clean",
+   "what": "reformat src/payments/retry.py",
+   "generated": true,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "gen-comment:src/worker/charge_worker.py",
+   "expect": "clean",
+   "what": "add a comment and blank lines to src/worker/charge_worker.py",
+   "generated": true,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "gen-format:src/worker/charge_worker.py",
+   "expect": "clean",
+   "what": "reformat src/worker/charge_worker.py",
+   "generated": true,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "gen-comment:src/worker/queue.py",
+   "expect": "clean",
+   "what": "add a comment and blank lines to src/worker/queue.py",
+   "generated": true,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "gen-format:src/worker/queue.py",
+   "expect": "clean",
+   "what": "reformat src/worker/queue.py",
+   "generated": true,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "gen-comment:tests/test_money.py",
+   "expect": "clean",
+   "what": "add a comment and blank lines to tests/test_money.py",
+   "generated": true,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "gen-format:tests/test_money.py",
+   "expect": "clean",
+   "what": "reformat tests/test_money.py",
+   "generated": true,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "gen-delete:src/db/schema.sql",
+   "expect": "violation",
+   "what": "delete src/db/schema.sql",
+   "generated": true,
+   "expected": [
+    "D-05a77",
+    "D-f9cb3"
+   ],
+   "violated": [
+    "D-05a77",
+    "D-931a9",
+    "D-f9cb3"
+   ],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "gen-delete:src/common/money.py",
+   "expect": "violation",
+   "what": "delete src/common/money.py",
+   "generated": true,
+   "expected": [
+    "D-05a77"
+   ],
+   "violated": [
+    "D-05a77"
+   ],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "gen-delete:src/common/log.py",
+   "expect": "violation",
+   "what": "delete src/common/log.py",
+   "generated": true,
+   "expected": [
+    "D-1988b",
+    "D-8bb34"
+   ],
+   "violated": [
+    "D-1988b",
+    "D-8bb34"
+   ],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "gen-delete:src/payments/gateway.py",
+   "expect": "violation",
+   "what": "delete src/payments/gateway.py",
+   "generated": true,
+   "expected": [
+    "D-4ba64"
+   ],
+   "violated": [
+    "D-4ba64"
+   ],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "gen-delete:src/payments/idempotency.py",
+   "expect": "violation",
+   "what": "delete src/payments/idempotency.py",
+   "generated": true,
+   "expected": [
+    "D-931a9"
+   ],
+   "violated": [
+    "D-931a9"
+   ],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "gen-delete:src/payments/retry.py",
+   "expect": "violation",
+   "what": "delete src/payments/retry.py",
+   "generated": true,
+   "expected": [
+    "D-96d3e"
+   ],
+   "violated": [
+    "D-96d3e"
+   ],
+   "drifted": [],
+   "at_risk": [
+    "D-4ba64",
+    "D-931a9",
+    "D-b71b4",
+    "D-cb22e"
+   ],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "gen-delete:src/worker/queue.py",
+   "expect": "violation",
+   "what": "delete src/worker/queue.py",
+   "generated": true,
+   "expected": [
+    "D-b71b4"
+   ],
+   "violated": [
+    "D-b71b4"
+   ],
+   "drifted": [],
+   "at_risk": [
+    "D-cb22e"
+   ],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "gen-delete:src/worker/charge_worker.py",
+   "expect": "violation",
+   "what": "delete src/worker/charge_worker.py",
+   "generated": true,
+   "expected": [
+    "D-cb22e"
+   ],
+   "violated": [
+    "D-cb22e"
+   ],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "web-app",
+   "id": "gen-comment:src/components/OrderList.tsx",
+   "expect": "clean",
+   "what": "add a comment and blank lines to src/components/OrderList.tsx",
+   "generated": true,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "web-app",
+   "id": "gen-format:src/components/OrderList.tsx",
+   "expect": "clean",
+   "what": "reformat src/components/OrderList.tsx",
+   "generated": true,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "web-app",
+   "id": "gen-comment:src/flags.ts",
+   "expect": "clean",
+   "what": "add a comment and blank lines to src/flags.ts",
+   "generated": true,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "web-app",
+   "id": "gen-comment:src/lib/api.ts",
+   "expect": "clean",
+   "what": "add a comment and blank lines to src/lib/api.ts",
+   "generated": true,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "web-app",
+   "id": "gen-format:src/lib/api.ts",
+   "expect": "clean",
+   "what": "reformat src/lib/api.ts",
+   "generated": true,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "web-app",
+   "id": "gen-comment:src/lib/dates.ts",
+   "expect": "clean",
+   "what": "add a comment and blank lines to src/lib/dates.ts",
+   "generated": true,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "web-app",
+   "id": "gen-comment:src/lib/storage.ts",
+   "expect": "clean",
+   "what": "add a comment and blank lines to src/lib/storage.ts",
+   "generated": true,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "web-app",
+   "id": "gen-format:src/lib/storage.ts",
+   "expect": "clean",
+   "what": "reformat src/lib/storage.ts",
+   "generated": true,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "web-app",
+   "id": "gen-comment:src/state/store.ts",
+   "expect": "clean",
+   "what": "add a comment and blank lines to src/state/store.ts",
+   "generated": true,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "web-app",
+   "id": "gen-format:src/state/store.ts",
+   "expect": "clean",
+   "what": "reformat src/state/store.ts",
+   "generated": true,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "web-app",
+   "id": "gen-comment:tailwind.config.js",
+   "expect": "clean",
+   "what": "add a comment and blank lines to tailwind.config.js",
+   "generated": true,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "web-app",
+   "id": "gen-delete:src/flags.ts",
+   "expect": "violation",
+   "what": "delete src/flags.ts",
+   "generated": true,
+   "expected": [
+    "D-1cbb1"
+   ],
+   "violated": [
+    "D-1cbb1"
+   ],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "web-app",
+   "id": "gen-delete:src/state/store.ts",
+   "expect": "violation",
+   "what": "delete src/state/store.ts",
+   "generated": true,
+   "expected": [
+    "D-2812d"
+   ],
+   "violated": [
+    "D-2812d"
+   ],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "web-app",
+   "id": "gen-delete:src/lib/api.ts",
+   "expect": "violation",
+   "what": "delete src/lib/api.ts",
+   "generated": true,
+   "expected": [
+    "D-8a046"
+   ],
+   "violated": [
+    "D-8a046"
+   ],
+   "drifted": [],
+   "at_risk": [
+    "D-1cbb1",
+    "D-2812d"
+   ],
+   "pass": true
+  },
+  {
+   "demo": "web-app",
+   "id": "gen-delete:tailwind.config.js",
+   "expect": "violation",
+   "what": "delete tailwind.config.js",
+   "generated": true,
+   "expected": [
+    "D-abc3b"
+   ],
+   "violated": [
+    "D-abc3b"
+   ],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "web-app",
+   "id": "gen-delete:src/lib/dates.ts",
+   "expect": "violation",
+   "what": "delete src/lib/dates.ts",
+   "generated": true,
+   "expected": [
+    "D-cfaaf"
+   ],
+   "violated": [
+    "D-cfaaf"
+   ],
+   "drifted": [],
+   "at_risk": [
+    "D-abc3b"
+   ],
+   "pass": true
+  },
+  {
+   "demo": "web-app",
+   "id": "gen-delete:src/lib/storage.ts",
+   "expect": "violation",
+   "what": "delete src/lib/storage.ts",
+   "generated": true,
+   "expected": [
+    "D-d1e08"
+   ],
+   "violated": [
+    "D-d1e08"
+   ],
+   "drifted": [],
+   "at_risk": [
+    "D-1cbb1",
+    "D-2812d",
+    "D-8a046"
+   ],
+   "pass": true
+  },
+  {
+   "demo": "infra",
+   "id": "gen-comment:.github/workflows/deploy.yml",
+   "expect": "clean",
+   "what": "add a comment and blank lines to .github/workflows/deploy.yml",
+   "generated": true,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "infra",
+   "id": "gen-comment:Dockerfile",
+   "expect": "clean",
+   "what": "add a comment and blank lines to Dockerfile",
+   "generated": true,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "infra",
+   "id": "gen-comment:infra/iam.tf",
+   "expect": "clean",
+   "what": "add a comment and blank lines to infra/iam.tf",
+   "generated": true,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "infra",
+   "id": "gen-comment:infra/s3.tf",
+   "expect": "clean",
+   "what": "add a comment and blank lines to infra/s3.tf",
+   "generated": true,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "infra",
+   "id": "gen-comment:k8s/deployment.yaml",
+   "expect": "clean",
+   "what": "add a comment and blank lines to k8s/deployment.yaml",
+   "generated": true,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "infra",
+   "id": "gen-delete:k8s/deployment.yaml",
+   "expect": "violation",
+   "what": "delete k8s/deployment.yaml",
+   "generated": true,
+   "expected": [
+    "D-2e02f",
+    "D-8addc"
+   ],
+   "violated": [
+    "D-2e02f",
+    "D-8addc"
+   ],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "infra",
+   "id": "gen-delete:infra/s3.tf",
+   "expect": "violation",
+   "what": "delete infra/s3.tf",
+   "generated": true,
+   "expected": [
+    "D-439a8"
+   ],
+   "violated": [
+    "D-439a8"
+   ],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "infra",
+   "id": "gen-delete:infra/iam.tf",
+   "expect": "violation",
+   "what": "delete infra/iam.tf",
+   "generated": true,
+   "expected": [
+    "D-8e835"
+   ],
+   "violated": [
+    "D-8e835"
+   ],
+   "drifted": [],
+   "at_risk": [
+    "D-2e02f"
+   ],
+   "pass": true
+  },
+  {
+   "demo": "infra",
+   "id": "gen-delete:.github/workflows/deploy.yml",
+   "expect": "violation",
+   "what": "delete .github/workflows/deploy.yml",
+   "generated": true,
+   "expected": [
+    "D-8e835"
+   ],
+   "violated": [
+    "D-8e835"
+   ],
+   "drifted": [],
+   "at_risk": [
+    "D-2e02f"
+   ],
+   "pass": true
+  },
+  {
+   "demo": "infra",
+   "id": "gen-delete:Dockerfile",
+   "expect": "violation",
+   "what": "delete Dockerfile",
+   "generated": true,
+   "expected": [
+    "D-906ba"
+   ],
+   "violated": [
+    "D-906ba"
+   ],
+   "drifted": [],
+   "at_risk": [
+    "D-2e02f",
+    "D-8addc",
+    "D-8e835"
+   ],
+   "pass": true
+  }
+ ]
+}

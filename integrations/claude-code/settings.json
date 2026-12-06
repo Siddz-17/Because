@@ -3,9 +3,13 @@
     "PreToolUse": [
       {
         "matcher": "Edit|MultiEdit|Write|NotebookEdit",
-        "hooks": [
-          { "type": "command", "command": "because hook", "timeout": 20 }
-        ]
+        "hooks": [{ "type": "command", "command": "because hook", "timeout": 20 }]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|MultiEdit|Write|NotebookEdit",
+        "hooks": [{ "type": "command", "command": "because hook", "timeout": 30 }]
       }
     ]
   }

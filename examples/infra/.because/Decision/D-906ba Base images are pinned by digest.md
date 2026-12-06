@@ -11,8 +11,8 @@ id: D-906ba
 kind: constraint
 name: D-906ba Base images are pinned by digest
 rationale: The same bytes run in CI, staging and prod, and every base-image change is reviewed.
-recorded_at: 2026-12-06T20:10:58+00:00
-recorded_commit: e72a867
+recorded_at: 2026-12-06T20:56:10+00:00
+recorded_commit: "7317724"
 severity: hard
 source: incident OPS-7
 state: active
@@ -22,7 +22,7 @@ ABOUT:
   - "[[Topic/supply-chain]]"
 ANCHORED_TO:
   - anchor_kind: file
-    hash: 4f8e197a99db2fb6
+    hash: d359eb8393123a2f
     symbol: ""
     target: "[[Path/Dockerfile]]"
 REJECTED:

@@ -11,8 +11,8 @@ id: D-931a9
 kind: decision
 name: D-931a9 Idempotency keys are kept for 24 hours
 rationale: Covers the gateway's 24h retry window without growing the table forever.
-recorded_at: 2026-12-04T00:00:09+00:00
-recorded_commit: ""
+recorded_at: 2026-12-06T20:56:10+00:00
+recorded_commit: "7317724"
 severity: soft
 source: "PR #64"
 state: active
@@ -21,7 +21,7 @@ ABOUT:
   - "[[Topic/payments]]"
 ANCHORED_TO:
   - anchor_kind: file
-    hash: 23762ad69479ac3b
+    hash: f8fd474e09f46c33
     symbol: ""
     target: "[[Path/src/payments/idempotency.py]]"
 DEPENDS_ON:

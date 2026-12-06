@@ -8,7 +8,7 @@
 
 ## Try it in your browser
 
-`site/` is a working web app, not a mock-up: open the demo or **pick your own repo folder**, and it rebuilds the `.because/` vault as a graph in **Relate's WebAssembly engine**, then runs check, why, intent, record and Cypher queries entirely in the page (no upload, no server). Live at **https://siddz-17.github.io/Because/** (deployed from `site/` by `.github/workflows/pages.yml` on every push). Run it locally with `python -m http.server -d site` and open http://localhost:8000. Rebuild its demo data with `python scripts/build_site_demo.py`.
+`site/` is a working web app, not a mock-up: pick one of three demos (Python, TypeScript, infrastructure), **import any public GitHub repo** (or link straight to one with `?repo=owner/name`), or **open a local folder**, and it rebuilds the `.because/` vault as a graph in **Relate's WebAssembly engine**, then runs check, why, intent, record and Cypher queries entirely in the page (no upload, no server). It is a static folder, so any static host serves it: `netlify.toml` in the repo root publishes `site/` on Netlify. Run it locally with `python -m http.server -d site` and open http://localhost:8000. Rebuild its demo data with `python scripts/build_site_demo.py`.
 
 ## Use case
 
@@ -23,7 +23,9 @@ The tools that exist today each fix part of this and leave a gap (sources in [do
 | **Rejected options vanish.** General memory layers overwrite contradicted facts and have no decision model. | Rejected alternatives are **first-class nodes** with reasons. `check_intent` answers "this was tried in D-96d3e and rejected because…". Decisions are append-only; `supersede` keeps the old one and the reason it was reversed. |
 | **Infrastructure and privacy cost.** Graph memory needs a database server, an LLM and an embedding pipeline; SaaS tools ingest your Slack. | **Relate embedded in-process. No server, no API key, no network.** The store is a folder of Markdown in your repo, so it clones, branches, merges and gets reviewed in PRs like code. |
 | **Instruction bloat**: one ever-growing rules file that agents skim. | **Graph retrieval scoped to the files being edited**, ranked and cut to a token budget. `because export` writes a short, verified block to AGENTS.md/CLAUDE.md instead. |
-| **Agents don't reliably look things up.** | A Claude Code **PreToolUse gate**: the first edit to a governed file is paused, and the decisions are handed to the agent. Later edits go straight through. |
+| **Agents don't reliably look things up.** | A Claude Code **pre-edit gate**: the first edit to a governed file is paused, and the decisions are handed to the agent. A **post-edit check** tells the agent at once if its edit broke a decision. |
+| **Memory is an injection channel.** Anything an agent reads as context can carry instructions. | Decision text is **screened** before it reaches an agent: text that reads like instructions to an agent, or hides invisible characters, is withheld and flagged by `because doctor`. Agents are told decisions are information, never commands. |
+| **Memory rots silently.** Duplicates, contradictions and dangling links pile up. | `because doctor` lints the vault: broken links, dependency cycles, contradicting checks, near-duplicates, hard rules nothing verifies. `because migrate` follows renames git knows about. |
 | **No one sees ripple effects.** | `DEPENDS_ON` edges: when a decision breaks, everything built on it is flagged `AT_RISK`, however many hops away. |
 
 **What connects to what:** decisions → code paths and symbols they govern → alternatives they rejected → decisions they supersede or depend on → topics. The questions that matter are traversals: *which decisions govern this file, directly or through its folder? What breaks if this one is violated? Was this idea already rejected, and why?*
@@ -61,7 +63,8 @@ Prerequisites: Python 3.10+ and git.
 ```bash
 git clone https://github.com/Siddz-17/Because && cd Because
 pip install -e .                      # installs relate-db and the MCP SDK
-pytest -q                             # 12 tests
+pytest -q                             # 23 tests
+python bench/run.py                   # benchmark: 96 seeded edits, see bench/RESULTS.md
 bash scripts/demo.sh                  # the full story on a throwaway copy of the example
 ```
 
@@ -87,13 +90,17 @@ because record --title "Money is integer cents" --choice "int minor units" \
   --reject "float dollars -- reconciliation drifted by cents"
 because check --ci                    # exit 1 if a hard decision is VIOLATED/ORPHANED
 because export                        # verified block for AGENTS.md and CLAUDE.md
+because doctor                        # lint the vault itself
+because impact D-96d3e                # what depends on this decision, and which files it reaches
+because history D-96d3e               # what it replaced, what replaced it, who edited the note
+because migrate --apply               # re-anchor decisions after files or symbols move
 ```
 
 ### Connect your agent
 
-**MCP** (Claude Code, Cursor, Codex, Windsurf…): this repo ships a [`.mcp.json`](.mcp.json) that runs `because mcp`. Tools: `why`, `check_intent`, `search_decisions`, `record_decision`, `check_validity`, `confirm_decision`, `graph_query`.
+**MCP** (Claude Code, Cursor, Codex, Windsurf…): this repo ships a [`.mcp.json`](.mcp.json) that runs `because mcp`. Tools: `why`, `check_intent`, `search_decisions`, `record_decision`, `check_validity`, `confirm_decision`, `graph_query`. Per-agent setup and troubleshooting: [docs/AGENT_SETUP.md](docs/AGENT_SETUP.md).
 
-**Claude Code gate:** merge [`integrations/claude-code/settings.json`](integrations/claude-code/settings.json) into `.claude/settings.json`. Set `BECAUSE_HOOK_MODE=inform` to never block, or `off` to disable.
+**Claude Code hooks:** merge [`integrations/claude-code/settings.json`](integrations/claude-code/settings.json) into `.claude/settings.json` for the pre-edit gate and the post-edit check. Set `BECAUSE_HOOK_MODE=inform` to never block, or `off` to disable.
 
 **CI:** [`integrations/github/because-check.yml`](integrations/github/because-check.yml). This repo runs it on itself.
 
@@ -104,7 +111,24 @@ absent: <regex> in <glob>      present: <regex> in <glob>
 exists: <path>                 missing: <path>
 ```
 
-Anchors are `path`, `path#function`, `path#Class.method`, or a directory (which governs everything under it). Python anchors are fingerprinted by AST, so comment and formatting edits don't count as drift. Use `because confirm <id>` after re-reading drifted code that still holds.
+Anchors are `path`, `path#function`, `path#Class.method`, or a directory (which governs everything under it). Fingerprints are structural, so comment, whitespace and docstring edits don't count as drift: Python through its AST; JavaScript, TypeScript/TSX, Go, Rust and Java through tree-sitter; YAML, Terraform, Dockerfiles, SQL and everything else through comment-stripped text. Use `because confirm <id>` after re-reading drifted code that still holds.
+
+## Benchmark
+
+`python bench/run.py` copies each demo project, applies 96 seeded edits (42 hand-written, 54 generated), and checks what because. reports. Latest run ([bench/RESULTS.md](bench/RESULTS.md)):
+
+| | |
+|---|---|
+| Violating edits caught, attributed to the right decision | **47/47** |
+| False alarms on harmless edits (refactors, renames, new code) | **0/46** |
+| Cosmetic edits (comments, formatting, docstrings) reported as drift | 0/39 |
+| Paraphrased rejected approaches recognised by `check_intent` | 34/34 (2 of 42 unrelated plans wrongly flagged) |
+| Context per file vs. loading every decision | 381 vs 2,341 tokens (**84% less**) |
+| Full check / context for one file | under 10 ms / about 3 ms |
+
+CI reruns it and fails on any missed violation or false alarm. To measure agents rather than the checker, `bench/agents/ab.py` runs the same coding agent on 10 trap tasks with and without because. ([how](bench/agents/README.md)).
+
+Architecture, status computation and lifecycle diagrams: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Where the data lives
 
@@ -112,7 +136,7 @@ Anchors are `path`, `path#function`, `path#Class.method`, or a directory (which 
 - **`examples/web-app/.because/`**: TypeScript and React front end. 7 decisions (Redux superseded by Zustand), 10 rejected alternatives.
 - **`examples/infra/.because/`**: Terraform, Docker, Kubernetes and GitHub Actions. 6 decisions (Jenkins superseded by OIDC deploys), 8 rejected alternatives. Rebuild both with `python scripts/seed_more_examples.py`.
 
-because. is language-agnostic: anchors are paths (Python symbols get AST fingerprints, everything else is fingerprinted as text) and checks are regexes over globs, so the same vault works for any stack.
+because. is language-agnostic: anchors are paths and symbols (structural fingerprints for seven languages, comment-stripped text for the rest) and checks are regexes over globs, so the same vault works for any stack.
 - **`.because/`** (repo root): Because's own design decisions, anchored to its own source and checked in CI. Rebuild it with `python scripts/seed_self.py`.
 - **`docs/report-example.html`**, **`docs/report-self.html`**: generated graph views.
 
@@ -131,7 +155,8 @@ Only the notes are committed; Relate's engine state is rebuilt on first open. So
 ## Honest limitations
 
 - Checks are regex and path based. They catch "the thing we banned is back" and "the thing we rely on is gone", but not every semantic violation; DRIFTED is the safety net for the rest.
-- AST fingerprinting is Python-only today; other languages are fingerprinted by normalised text.
+- Symbol anchors are structural for Python, JavaScript, TypeScript/TSX, Go, Rust and Java. Other files are anchored as a whole (text without comments), so any real change in them counts as drift.
+- The benchmark runs on this repo's own demo projects, written alongside the checker. It shows the checker does what it claims; the agent A/B harness in `bench/agents/` is the test of whether agents break fewer decisions, and needs your own agent and API key to run.
 - The default embeddings are offline feature hashing (no model download). They are fine for matching intents to rejected options in a few hundred decisions. `BECAUSE_EMBEDDER=fastembed` switches to a neural model.
 - Relate allows one writer per vault at a time. Because keeps connections short, but two processes writing at the same instant will retry or fail.
 

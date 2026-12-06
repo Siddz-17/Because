@@ -9,8 +9,8 @@ id: D-6740a
 kind: decision
 name: D-6740a Short random decision ids
 rationale: Two branches recording decisions at the same time must not collide on merge.
-recorded_at: 2026-12-04T00:00:09+00:00
-recorded_commit: ""
+recorded_at: 2026-12-06T20:50:30+00:00
+recorded_commit: "7317724"
 severity: soft
 source: merge test
 state: active

@@ -11,8 +11,8 @@ id: D-abc3b
 kind: convention
 name: D-abc3b Styling is Tailwind only
 rationale: No runtime styling cost and one design vocabulary across the app.
-recorded_at: 2026-12-06T20:10:58+00:00
-recorded_commit: e72a867
+recorded_at: 2026-12-06T20:56:10+00:00
+recorded_commit: "7317724"
 severity: soft
 source: design review
 state: active
@@ -21,7 +21,7 @@ ABOUT:
   - "[[Topic/styling]]"
 ANCHORED_TO:
   - anchor_kind: file
-    hash: 850f2bddd2b5ba5d
+    hash: 4998e7b1fe3de639
     symbol: ""
     target: "[[Path/tailwind.config.js]]"
 DEPENDS_ON:

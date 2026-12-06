@@ -95,7 +95,7 @@ def main() -> None:
         checks=[r"present: xadd in src/worker/queue.py", r"absent: (?i)kafka in src/**/*.py"],
         depends_on=[retry], source="PR #57"))
 
-    async_api = rec(D(
+    rec(D(
         title="HTTP handlers never call the card gateway",
         kind="constraint", severity="hard", topics=["payments", "latency"],
         context="Calling the gateway inline put its 4s p99 into our API latency and tied up workers.",

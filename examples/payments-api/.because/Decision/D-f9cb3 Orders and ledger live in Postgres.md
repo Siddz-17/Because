@@ -11,8 +11,8 @@ id: D-f9cb3
 kind: decision
 name: D-f9cb3 Orders and ledger live in Postgres
 rationale: Ledger writes need multi-row ACID transactions; the team already runs Postgres.
-recorded_at: 2026-12-04T00:00:09+00:00
-recorded_commit: ""
+recorded_at: 2026-12-06T20:56:10+00:00
+recorded_commit: "7317724"
 severity: hard
 source: ADR-0002
 state: active
@@ -21,7 +21,7 @@ ABOUT:
   - "[[Topic/data]]"
 ANCHORED_TO:
   - anchor_kind: file
-    hash: f3bf635fab9dcc24
+    hash: 0b837622c8c438db
     symbol: ""
     target: "[[Path/src/db/schema.sql]]"
 REJECTED:

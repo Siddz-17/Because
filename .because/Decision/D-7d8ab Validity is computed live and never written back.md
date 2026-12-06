@@ -9,8 +9,8 @@ id: D-7d8ab
 kind: decision
 name: D-7d8ab Validity is computed live and never written back
 rationale: If status were stored, every check run would dirty the repo. Every vault diff should be a change a reviewer needs to read.
-recorded_at: 2026-12-04T00:00:09+00:00
-recorded_commit: ""
+recorded_at: 2026-12-06T20:50:30+00:00
+recorded_commit: "7317724"
 severity: soft
 source: design
 state: active

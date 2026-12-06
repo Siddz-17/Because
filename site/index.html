@@ -71,16 +71,26 @@ nav.top .glass{display:flex;align-items:center;justify-content:space-between;gap
 .status{margin-top:12px;font-size:14px;color:var(--mute)}.status b{color:var(--ink)}
 #busy{font-size:14px;color:var(--accent);font-weight:600}
 .demos{display:flex;gap:8px;flex-wrap:wrap}
+.source.own{margin-top:10px}
+.ghform{display:flex;gap:8px;flex:1 1 420px;max-width:560px}
+.ghform input{border-radius:999px;padding-inline:16px;min-height:44px}
+.ghform .btn{flex:none}
+.or{color:var(--mute);font-size:14px}
+@media(max-width:560px){.ghform{flex-wrap:wrap}.ghform .btn{width:100%}.or{display:none}}
 .demos .btn{flex-direction:column;align-items:flex-start;gap:2px;min-height:52px;padding:8px 16px;border-radius:16px;line-height:1.2}
 .demos .btn span{font-weight:500;font-size:12.5px;color:var(--mute)}
 .demos .btn[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent)}
 </style>
 <header class="hero" id="top"><div class="wrap">
   <h1>Try because. on a demo, or on your own repo.</h1>
-  <p class="lede">Decisions live in your repo as Markdown, anchored to the code they govern, in any language. This page rebuilds them as a graph in Relate's WebAssembly engine and checks them against your code. Your files never leave the browser.</p>
+  <p class="lede">Decisions live in your repo as Markdown, anchored to the code they govern, in any language. This page rebuilds them as a graph in Relate's WebAssembly engine and checks them against your code. Pick a demo, import a public GitHub repo, or open a local folder. Your code is read in the browser and never sent anywhere else.</p>
   <div class="source">
     <div class="demos" id="demos" role="group" aria-label="Demo projects"></div>
-    <label class="btn primary" for="folder">Open your repo folder<input type="file" id="folder" webkitdirectory directory multiple></label>
+  </div>
+  <div class="source own">
+    <form class="ghform" id="ghForm"><input id="ghUrl" placeholder="github.com/owner/repo" aria-label="Public GitHub repository" autocomplete="off" spellcheck="false"><button class="btn primary" type="submit">Import from GitHub</button></form>
+    <span class="or">or</span>
+    <label class="btn" for="folder">Open a folder on this computer<input type="file" id="folder" webkitdirectory directory multiple></label>
     <span id="busy" hidden></span>
   </div>
   <p class="status" id="status">Starting Relate…</p>
@@ -124,7 +134,10 @@ nav.top .glass{display:flex;align-items:center;justify-content:space-between;gap
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
 .form{display:grid;gap:12px}.form label{display:grid;gap:6px;font-size:14px;font-weight:600}
 .form .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
-.chips{display:flex;gap:8px;flex-wrap:wrap}.chips .btn{min-height:38px;font-size:14px;padding:0 14px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 12px}.filters input{flex:1 1 260px;min-height:38px}
+.filters .chips .btn[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.chips .btn{min-height:38px;font-size:14px;padding:0 14px}
 .verdict{padding:16px;border-radius:14px;border:1px solid var(--line);background:var(--field);margin-bottom:12px}
 .verdict b{font:700 20px "Familjen Grotesk",sans-serif;display:block;margin-bottom:4px}
 .v-RECONSIDER b{color:var(--bad)}.v-CONSTRAINED b{color:var(--risk)}.v-CLEAR b{color:var(--ok)}
@@ -150,6 +163,11 @@ pre.out{margin:0;padding:14px;border-radius:14px;background:var(--field);border:
 
   <div class="panel" role="tabpanel" id="p-check">
     <div class="bar"><p id="sum">Loading…</p><div class="chips"><button class="btn" id="breakBtn" type="button" hidden>Simulate a bad commit</button><button class="btn" id="recheck" type="button">Re-check</button></div></div>
+    <div class="filters" id="filters" hidden>
+      <label class="sr" for="dfind">Search decisions</label>
+      <input id="dfind" type="search" placeholder="Search decisions, files, rejected options" autocomplete="off">
+      <div class="chips" id="statusChips" role="group" aria-label="Filter by status"></div>
+    </div>
     <div id="checkList"></div>
     <p class="meta" style="margin-top:10px">The browser checks rules, anchors and dependencies. Drift detection (code fingerprints) runs in the CLI with <code>because check</code>.</p>
   </div>
@@ -233,9 +251,11 @@ pre.out{margin:0;padding:14px;border-radius:14px;background:var(--field);border:
     <p>The website is for exploring. Day to day, because. runs next to your code and your coding agents.</p>
     <ul>
       <li><b>MCP server</b> for Claude Code, Cursor, Codex and others: <code>because mcp</code></li>
-      <li><b>Claude Code hook</b> that pauses the first edit of a governed file and hands over its decisions</li>
+      <li><b>Claude Code hooks</b>: pause the first edit of a governed file and hand over its decisions, then tell the agent at once if its edit broke one</li>
       <li><b>CI check</b> that fails the build when a hard decision breaks</li>
-      <li><b>Drift detection</b> with AST fingerprints, so comment edits don't count as changes</li>
+      <li><b>Drift detection</b> on syntax trees for Python, JavaScript, TypeScript, Go, Rust and Java, so comment and formatting edits don't count as changes</li>
+      <li><b>Vault health</b>: <code>doctor</code> finds contradictions and broken links, <code>impact</code> shows what depends on a decision, <code>migrate</code> follows renames</li>
+      <li><b>Injection screening</b>: decision text that reads like instructions to an agent is withheld before an agent sees it</li>
     </ul>
   </div>
   <div class="code glass">
@@ -247,7 +267,8 @@ pip install -e .
 <span class="c"># start a vault in your own repo, then record and check</span>
 cd ~/your-repo && because init
 because record --title "..." --choice "..." --why "..." --anchor src/x.py
-because check --ci</pre>
+because check --ci
+because doctor</pre>
   </div>
 </div></div></section>
 
@@ -268,6 +289,7 @@ footer a{color:var(--ink)}
   <div class="rows glass">
     <div class="row"><p class="was"><b>Stale context is trusted</b>ADRs and rules files give no signal when they stop matching the code.</p><p class="now"><b>Every answer carries a live status</b>Decisions are anchored to code and carry checks: valid, violated, orphaned or at risk.</p></div>
     <div class="row"><p class="was"><b>Rejected options vanish</b>General agent memory overwrites the alternatives a team most needs to remember.</p><p class="now"><b>Rejections are first-class</b>The intent check warns when an idea was already tried, and why it was dropped.</p></div>
+    <div class="row"><p class="was"><b>Claims without numbers</b>Memory tools rarely say how often they miss a real problem or cry wolf.</p><p class="now"><b>A benchmark in the repo</b>On 96 seeded edits it caught 47 of 47 rule-breaking edits and raised 0 false alarms on 46 harmless ones. Rerun it with one command.</p></div>
     <div class="row"><p class="was"><b>Servers and keys</b>Graph memory usually needs a database, an LLM and an embedding pipeline.</p><p class="now"><b>Embedded and offline</b>Relate runs in process, in the CLI and right here in your browser.</p></div>
   </div>
 </div></section>

@@ -13,8 +13,8 @@ id: D-96d3e
 kind: constraint
 name: D-96d3e Retry charges with full-jitter backoff and an idempotency key
 rationale: Jitter de-synchronises clients; idempotency keys make a retry safe even if the first attempt actually succeeded.
-recorded_at: 2026-12-04T00:00:09+00:00
-recorded_commit: ""
+recorded_at: 2026-12-06T20:56:10+00:00
+recorded_commit: "7317724"
 severity: hard
 source: incident INC-88 postmortem
 state: active
@@ -24,19 +24,19 @@ ABOUT:
   - "[[Topic/reliability]]"
 ANCHORED_TO:
   - anchor_kind: symbol
-    hash: d4451d22ada9865e
-    symbol: charge_with_retry
+    hash: 3eefab2feafff859
+    symbol: backoff_delay
     target: "[[Path/src/payments/retry.py]]"
   - anchor_kind: symbol
-    hash: de3de9cace92eb77
-    symbol: backoff_delay
+    hash: d4451d22ada9865e
+    symbol: charge_with_retry
     target: "[[Path/src/payments/retry.py]]"
 REJECTED:
   - "[[Alternative/D-96d3e alt1 fixed 1 second sleep between retries]]"
   - "[[Alternative/D-96d3e alt2 no retries, fail fast]]"
   - "[[Alternative/D-96d3e alt3 exponential backoff without jitter]]"
 SUPERSEDES:
-  - at: 2026-12-04T00:00:09+00:00
+  - at: 2026-12-06T20:56:10+00:00
     reason: "INC-88: fixed-delay retries synchronised and caused double charges"
     target: "[[Decision/D-a3cad Retry gateway charges 3 times with a fixed 1s delay]]"
 ---

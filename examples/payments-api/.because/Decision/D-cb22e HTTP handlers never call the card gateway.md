@@ -10,8 +10,8 @@ id: D-cb22e
 kind: constraint
 name: D-cb22e HTTP handlers never call the card gateway
 rationale: The API stays fast while the gateway is slow, and retries happen in one place.
-recorded_at: 2026-12-04T00:00:09+00:00
-recorded_commit: ""
+recorded_at: 2026-12-06T20:56:10+00:00
+recorded_commit: "7317724"
 severity: hard
 source: "PR #61"
 state: active
