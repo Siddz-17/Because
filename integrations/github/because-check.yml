@@ -1,0 +1,13 @@
+# Fails the build when a hard decision is VIOLATED or ORPHANED by a change.
+name: because
+on: [pull_request, push]
+jobs:
+  decisions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }      # drift reports name the commits that moved the code
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install "git+https://github.com/Siddz-17/Because"
+      - run: because check --ci

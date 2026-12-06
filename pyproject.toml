@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "because-graph"
+version = "0.1.0"
+description = "Decision memory your coding agents can verify: decisions anchored to code, stored as a Relate graph inside your repo."
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [{name = "Sri Veerabhadra Karthik Mulugu"}]
+dependencies = ["relate-db>=1.5", "mcp>=1.2"]
+keywords = ["relate", "neo4j", "graph", "ai-agents", "mcp", "adr", "decision-records", "claude-code"]
+
+[project.scripts]
+because = "because.cli:main"
+
+[tool.setuptools]
+packages = ["because"]
+
+[tool.setuptools.package-data]
+because = ["static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
