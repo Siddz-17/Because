@@ -1,0 +1,27 @@
+---
+type: Decision
+agent: ""
+author: Claude
+checks: []
+choice: Ids look like D-3f9a1 (random); BECAUSE_STABLE_IDS=1 derives them from the title for demos.
+context: ""
+id: D-6740a
+kind: decision
+name: D-6740a Short random decision ids
+rationale: Two branches recording decisions at the same time must not collide on merge.
+recorded_at: 2026-12-04T00:00:09+00:00
+recorded_commit: ""
+severity: soft
+source: merge test
+state: active
+title: Short random decision ids
+ABOUT:
+  - "[[Topic/git]]"
+ANCHORED_TO:
+  - anchor_kind: symbol
+    hash: 5d88911edec0a34e
+    symbol: _next_id
+    target: "[[Path/because/model.py]]"
+REJECTED:
+  - "[[Alternative/D-6740a alt1 sequential ids like D-0007]]"
+---

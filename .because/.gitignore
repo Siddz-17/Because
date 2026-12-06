@@ -1,0 +1,7 @@
+# Relate engine state is rebuilt from the notes on first open: only notes are committed.
+.relate/
+.relate.lock
+.relate.writer
+# Generated navigation notes, rewritten by Relate at every checkpoint.
+index.md
+log.md

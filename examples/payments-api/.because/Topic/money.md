@@ -1,0 +1,4 @@
+---
+type: Topic
+name: money
+---

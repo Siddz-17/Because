@@ -1,0 +1,36 @@
+---
+type: Decision
+agent: ""
+author: Claude
+checks:
+  - "present: _markdown_codec in because/vault.py"
+choice: |-
+  Store decisions in .because/ as a Relate directory store using the markdown snapshot codec: one note per node, properties and [[links]] in frontmatter.
+context: ""
+id: D-dfa74
+kind: decision
+name: D-dfa74 The vault is a Relate directory store with the Markdown codec
+rationale: The same files are a Cypher graph for agents and readable, reviewable, mergeable Markdown for people. Decisions change in PRs like code does.
+recorded_at: 2026-12-04T00:00:09+00:00
+recorded_commit: ""
+severity: hard
+source: design
+state: active
+title: The vault is a Relate directory store with the Markdown codec
+ABOUT:
+  - "[[Topic/relate]]"
+  - "[[Topic/storage]]"
+ANCHORED_TO:
+  - anchor_kind: symbol
+    hash: d9bd2427931fa3f0
+    symbol: open_vault
+    target: "[[Path/because/vault.py]]"
+  - anchor_kind: symbol
+    hash: e07f70b4387ce529
+    symbol: init
+    target: "[[Path/because/vault.py]]"
+REJECTED:
+  - "[[Alternative/D-dfa74 alt1 a single-file .rl store]]"
+  - "[[Alternative/D-dfa74 alt2 a hosted Neo4j or Zep server]]"
+  - "[[Alternative/D-dfa74 alt3 plain Markdown ADRs]]"
+---
