@@ -1,7 +1,9 @@
 ---
 type: Decision
 agent: ""
-author: Claude
+approval: approved
+approved_by: Karthik Mulugu
+author: Karthik Mulugu
 checks:
   - "absent: GatewayClient|\\.charge\\( in src/api/*.py"
 choice: Handlers create an idempotency key, enqueue a job and return 202 Accepted.
@@ -10,8 +12,8 @@ id: D-cb22e
 kind: constraint
 name: D-cb22e HTTP handlers never call the card gateway
 rationale: The API stays fast while the gateway is slow, and retries happen in one place.
-recorded_at: 2026-12-06T20:56:10+00:00
-recorded_commit: "7317724"
+recorded_at: 2026-12-07T14:21:47+00:00
+recorded_commit: c6b3e3f
 severity: hard
 source: "PR #61"
 state: active
@@ -25,7 +27,7 @@ ANCHORED_TO:
     symbol: ""
     target: "[[Path/src/api]]"
   - anchor_kind: symbol
-    hash: dc02d8703e2a77df
+    hash: e035a5a96c2c7e19
     symbol: handle
     target: "[[Path/src/worker/charge_worker.py]]"
 DEPENDS_ON:

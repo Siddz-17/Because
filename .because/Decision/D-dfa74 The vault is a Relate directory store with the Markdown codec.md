@@ -1,7 +1,7 @@
 ---
 type: Decision
 agent: ""
-author: Claude
+author: Karthik Mulugu
 checks:
   - "present: _markdown_codec in because/vault.py"
 choice: |-
@@ -13,6 +13,9 @@ name: D-dfa74 The vault is a Relate directory store with the Markdown codec
 rationale: The same files are a Cypher graph for agents and readable, reviewable, mergeable Markdown for people. Decisions change in PRs like code does.
 recorded_at: 2026-12-06T20:50:30+00:00
 recorded_commit: "7317724"
+review_note: "Reviewed: scoped evaluation and writer lock; the decision still holds."
+reviewed_at: 2026-12-06T21:20:21+00:00
+reviewed_commit: c6b3e3f
 severity: hard
 source: design
 state: active
@@ -22,11 +25,11 @@ ABOUT:
   - "[[Topic/storage]]"
 ANCHORED_TO:
   - anchor_kind: symbol
-    hash: d9bd2427931fa3f0
+    hash: a5fabed346b35cbf
     symbol: open_vault
     target: "[[Path/because/vault.py]]"
   - anchor_kind: symbol
-    hash: e07f70b4387ce529
+    hash: d141aab29ee27d2d
     symbol: init
     target: "[[Path/because/vault.py]]"
 REJECTED:

@@ -1,7 +1,7 @@
 ---
 type: Decision
 agent: ""
-author: Claude
+author: Karthik Mulugu
 checks: []
 choice: PreToolUse exits 2 with the decisions on the first edit of a governed file, then gets out of the way.
 context: ""
@@ -22,7 +22,7 @@ ABOUT:
   - "[[Topic/agents]]"
 ANCHORED_TO:
   - anchor_kind: symbol
-    hash: 06f811c4ca14284b
+    hash: 5b07ad0af3de1f36
     symbol: main
     target: "[[Path/because/hook.py]]"
 REJECTED:

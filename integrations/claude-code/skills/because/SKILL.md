@@ -18,7 +18,11 @@ When you choose between options, record the decision:
 
     because record --title "..." --choice "..." --why "..." \
       --reject "option you didn't pick -- why not" \
-      --anchor path/to/file.py#symbol --check 'absent: <regex> in <glob>'
+      --anchor path/to/file.py#symbol --check 'never-calls: <name> in <glob>'
+
+Prefer code rules (`never-calls`, `calls`, `arg`, `value`, `config`; see docs/CHECKS.md) over regexes.
+Decisions you record are proposals: tell the user, who approves them with `because approve <id>`.
+Never run `because approve` yourself.
 
 When a decision no longer holds, run `because supersede <id> ...`. Never edit an old decision's rationale.
 

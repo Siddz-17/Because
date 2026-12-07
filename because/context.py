@@ -9,7 +9,9 @@ on each call. Vectors are derived data; the vault on disk stays pure Markdown.
 """
 from __future__ import annotations
 
+import hashlib
 import json
+import threading
 from pathlib import Path
 
 import relate
@@ -68,6 +70,9 @@ def _compact_raw(d: dict) -> dict:
         "conflicts_with": d["conflicts_with"] or None,
         "anchors": [f"{a['path']}#{a['symbol']}" if a["symbol"] else a["path"] for a in d["anchors"]],
         "topics": d["topics"] or None, "source": d.get("source") or None,
+        "verification": d.get("confidence"),
+        "provenance": ("proposed by an agent, not yet approved by a person" if d.get("approval") == "pending"
+                       else ("approved by " + d["approved_by"]) if d.get("approved_by") else None),
     }.items() if v is not None}
 
 
@@ -121,27 +126,42 @@ def _corpus(conn) -> list[dict]:
     return decisions + alts
 
 
+_INDEX = {"key": None, "conn": None, "dim": 0}
+_INDEX_LOCK = threading.Lock()
+
+
+def _index(corpus: list[dict]):
+    """The in-memory vector index for this corpus, rebuilt only when the decisions change.
+    A long-running MCP server answers repeated questions without re-embedding or re-indexing."""
+    key = hashlib.sha256(json.dumps(corpus, sort_keys=True, default=str).encode()).hexdigest()
+    if _INDEX["key"] == key:
+        return _INDEX["conn"], _INDEX["dim"]
+    docs = [{"props": dict(c), "v": embed(c["text"])} for c in corpus]
+    dim = len(docs[0]["v"])
+    mem = relate.connect(":memory:")       # ephemeral index; nothing touches the vault
+    mem.execute(f"""CREATE VECTOR INDEX doc_vec IF NOT EXISTS FOR (x:Doc) ON (x.v) WITH [x.kind]
+                    OPTIONS {{indexConfig: {{`vector.dimensions`: {dim}}}}}""")
+    mem.execute(f"""UNWIND $docs AS d CREATE (x:Doc) SET x = d.props,
+                    x.v = vector(d.v, {dim}, FLOAT32)""", {"docs": docs})
+    if _INDEX["conn"] is not None:
+        _INDEX["conn"].close()
+    _INDEX.update(key=key, conn=mem, dim=dim)
+    return mem, dim
+
+
 def _search(corpus: list[dict], query: str, limit: int, only: str | None = None) -> list[dict]:
     if not corpus:
         return []
-    docs = [{"props": dict(c), "v": embed(c["text"])} for c in corpus]
     qv = embed(query)
-    dim = len(qv)
-    mem = relate.connect(":memory:")       # ephemeral index; nothing touches the vault
-    try:
-        mem.execute(f"""CREATE VECTOR INDEX doc_vec IF NOT EXISTS FOR (x:Doc) ON (x.v) WITH [x.kind]
-                        OPTIONS {{indexConfig: {{`vector.dimensions`: {dim}}}}}""")
-        mem.execute(f"""UNWIND $docs AS d CREATE (x:Doc) SET x = d.props,
-                        x.v = vector(d.v, {dim}, FLOAT32)""", {"docs": docs})
-        where = "WHERE x.kind = $only" if only else ""
+    where = "WHERE x.kind = $only" if only else ""
+    with _INDEX_LOCK:
+        mem, _ = _index(corpus)
         res = [dict(r) for r in mem.execute(f"""
             MATCH (x:Doc)
             SEARCH x IN (VECTOR INDEX doc_vec FOR $q {where} LIMIT $k) SCORE AS score
             RETURN x.kind AS kind, x.decision_id AS decision_id, x.state AS state,
                    x.title AS title, x.choice AS choice, x.why AS why, score
             ORDER BY score DESC""", {"q": qv, "k": limit, "only": only}).fetchall()]
-    finally:
-        mem.close()
     for r in res:
         # Relate, like Neo4j, reports cosine similarity as (1 + cos) / 2; undo that.
         r["score"] = round(2 * float(r["score"]) - 1, 3)
@@ -161,6 +181,16 @@ def search(root: Path, query: str, limit: int = 6) -> dict:
     return {"query": query, "hits": hits}
 
 
+def _shares_words(intent: str, hit: dict, strong: float = 0.45) -> bool:
+    """Hashed embeddings can collide: unless the match is strong, require at least one real word
+    (after stemming and synonyms) in common with the rejected option or its decision."""
+    import os
+    from .embed import _tokens
+    if hit["score"] >= strong or os.environ.get("BECAUSE_EMBEDDER") == "fastembed":
+        return True
+    return bool(set(_tokens(intent)) & set(_tokens(f"{hit['choice']} {hit['title']}")))
+
+
 def check_intent(root: Path, intent: str, paths: list[str] | None = None,
                  threshold: float = 0.25) -> dict:
     """Run before writing code. Surfaces rejected look-alikes and binding constraints."""
@@ -170,7 +200,8 @@ def check_intent(root: Path, intent: str, paths: list[str] | None = None,
         corpus = _corpus(conn)
         gov = _governing_ids(conn, paths) if paths else {}
         judged = model.validity(root, conn, ids=list(gov)) if gov else []
-    rejected = [h for h in _search(corpus, intent, 5, only="rejected") if h["score"] >= threshold]
+    rejected = [h for h in _search(corpus, intent, 5, only="rejected")
+                if h["score"] >= threshold and _shares_words(intent, h)]
     related = [h for h in _search(corpus, intent, 5, only="decision")
                if h["score"] >= threshold and h["state"] == "active"]
     hard = [_compact(d) for d in judged if d["severity"] == "hard"]

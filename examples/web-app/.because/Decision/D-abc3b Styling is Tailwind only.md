@@ -1,7 +1,9 @@
 ---
 type: Decision
 agent: ""
-author: Claude
+approval: approved
+approved_by: Karthik Mulugu
+author: Karthik Mulugu
 checks:
   - "absent: styled-components|@emotion in src/**/*"
   - "absent: styled-components in package.json"
@@ -11,8 +13,8 @@ id: D-abc3b
 kind: convention
 name: D-abc3b Styling is Tailwind only
 rationale: No runtime styling cost and one design vocabulary across the app.
-recorded_at: 2026-12-06T20:56:10+00:00
-recorded_commit: "7317724"
+recorded_at: 2026-12-07T14:21:47+00:00
+recorded_commit: c6b3e3f
 severity: soft
 source: design review
 state: active

@@ -30,7 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from because import context, model  # noqa: E402
 from because.vault import open_vault, rows  # noqa: E402
-from cases import CASES, REJECTED_PARAPHRASES, UNRELATED_INTENTS  # noqa: E402
+from cases import CASES, HELD_OUT_REJECTED, HELD_OUT_UNRELATED, REJECTED_PARAPHRASES, UNRELATED_INTENTS  # noqa: E402
 
 DEMOS = ["payments-api", "web-app", "infra"]
 BAD = ("VIOLATED", "ORPHANED")
@@ -124,17 +124,19 @@ def run_case(case: dict) -> dict:
             "at_risk": sorted(i for i, s in changed.items() if s == "AT_RISK"), "pass": ok}
 
 
-def intents() -> dict:
+def intents(rejected_sets=None, unrelated=None) -> dict:
+    rejected_sets = rejected_sets or REJECTED_PARAPHRASES
+    unrelated = unrelated or UNRELATED_INTENTS
     res = {"rejected_recalled": 0, "rejected_total": 0, "unrelated_false": 0, "unrelated_total": 0, "misses": [], "false": []}
     for demo in DEMOS:
         root = REPO / "examples" / demo
-        for q in REJECTED_PARAPHRASES[demo]:
+        for q in rejected_sets[demo]:
             v = context.check_intent(root, q)["verdict"]
             res["rejected_total"] += 1
             res["rejected_recalled"] += v == "RECONSIDER"
             if v != "RECONSIDER":
                 res["misses"].append(f"{demo}: {q}")
-        for q in UNRELATED_INTENTS:
+        for q in unrelated:
             v = context.check_intent(root, q)["verdict"]
             res["unrelated_total"] += 1
             res["unrelated_false"] += v == "RECONSIDER"
@@ -200,13 +202,16 @@ def main() -> None:
     }
     out = {"environment": {"python": platform.python_version(), "platform": platform.platform(),
                            "commit": subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=REPO, capture_output=True, text=True).stdout.strip()},
-           "summary": summary, "intents": intents(), "context": context_cost(), "latency": latency(), "cases": results}
+           "summary": summary, "intents": intents(),
+           "intents_held_out": intents(HELD_OUT_REJECTED, HELD_OUT_UNRELATED), "context": context_cost(), "latency": latency(), "cases": results}
     if "--ci" not in sys.argv:  # CI only checks; it doesn't rewrite the committed results
         (REPO / "bench" / "results.json").write_text(json.dumps(out, indent=1))
         write_markdown(out)
     print(json.dumps({k: out[k] for k in ("summary", "context", "latency")}, indent=1))
     i = out["intents"]
     print(f"intents: rejected recalled {i['rejected_recalled']}/{i['rejected_total']}, unrelated flagged {i['unrelated_false']}/{i['unrelated_total']}")
+    h = out["intents_held_out"]
+    print(f"held-out intents: recalled {h['rejected_recalled']}/{h['rejected_total']}, unrelated flagged {h['unrelated_false']}/{h['unrelated_total']}; misses {h['misses']}")
     fails = [r for r in results if not r["pass"]]
     for r in fails:
         print("FAIL", r["demo"], r["id"], "expected", r["expect"], r["expected"], "got violated", r["violated"], "drifted", r["drifted"])
@@ -235,6 +240,11 @@ def write_markdown(out: dict) -> None:
         f"| Paraphrased rejected approaches recognised | **{i['rejected_recalled']}/{i['rejected_total']}** ({pct(i['rejected_recalled'], i['rejected_total'])}) |",
         f"| Unrelated plans wrongly flagged | {i['unrelated_false']}/{i['unrelated_total']} |", "",
     ]
+    h = out["intents_held_out"]
+    lines += [f"Held-out set (written after tuning, never used for it): recognised **{h['rejected_recalled']}/{h['rejected_total']}** "
+              f"rejected approaches, wrongly flagged {h['unrelated_false']}/{h['unrelated_total']} unrelated plans.", ""]
+    if h["misses"]:
+        lines += ["Held-out misses: " + "; ".join(f"`{m}`" for m in h["misses"]), ""]
     if i["misses"]:
         lines += ["Missed paraphrases: " + "; ".join(f"`{m}`" for m in i["misses"]), ""]
     if i["false"]:

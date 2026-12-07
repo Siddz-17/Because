@@ -1,7 +1,7 @@
 ---
 type: Decision
 agent: ""
-author: Claude
+author: Karthik Mulugu
 checks:
   - "absent: (?i)import (openai|anthropic|requests|httpx) in because/*.py"
   - "absent: urllib\\.request in because/*.py"

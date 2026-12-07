@@ -1,77 +1,88 @@
 {
  "environment": {
   "python": "3.13.18",
-  "platform": "Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39",
-  "commit": "2d9211b"
+  "platform": "Linux-6.18.44-fc-v1300-x86_64-with-glibc2.39",
+  "commit": "4682d91"
  },
  "summary": {
-  "cases": 96,
-  "hand_written": 42,
+  "cases": 100,
+  "hand_written": 46,
   "violation_detection": {
-   "passed": 47,
-   "total": 47
+   "passed": 50,
+   "total": 50
   },
   "violation_attribution": {
-   "correct": 47,
-   "total": 47
+   "correct": 50,
+   "total": 50
   },
   "false_alarms": {
    "flagged": 0,
-   "total": 46
+   "total": 48
   },
   "cosmetic_noise": {
    "flagged": 0,
-   "total": 39
+   "total": 41
   },
   "drift_coverage": {
-   "passed": 3,
-   "total": 3
+   "passed": 2,
+   "total": 2
   },
   "by_demo": {
    "payments-api": {
-    "passed": 44,
-    "total": 44
+    "passed": 46,
+    "total": 46
    },
    "web-app": {
-    "passed": 29,
-    "total": 29
+    "passed": 30,
+    "total": 30
    },
    "infra": {
-    "passed": 23,
-    "total": 23
+    "passed": 24,
+    "total": 24
    }
   }
  },
  "intents": {
   "rejected_recalled": 34,
   "rejected_total": 34,
-  "unrelated_false": 2,
+  "unrelated_false": 0,
   "unrelated_total": 42,
   "misses": [],
+  "false": []
+ },
+ "intents_held_out": {
+  "rejected_recalled": 9,
+  "rejected_total": 11,
+  "unrelated_false": 2,
+  "unrelated_total": 30,
+  "misses": [
+   "payments-api: let the web handler talk to the card processor",
+   "payments-api: drop expiry on idempotency records"
+  ],
   "false": [
-   "payments-api: add pagination to the orders list",
-   "infra: add a changelog entry"
+   "payments-api: document the on-call rota",
+   "infra: add alt text to images"
   ]
  },
  "context": {
   "files": 20,
-  "median_tokens_per_file": 381,
-  "max_tokens_per_file": 586,
-  "median_tokens_all_notes": 2341,
-  "reduction_pct": 83.7
+  "median_tokens_per_file": 398,
+  "max_tokens_per_file": 617,
+  "median_tokens_all_notes": 2407,
+  "reduction_pct": 83.5
  },
  "latency": {
   "payments-api": {
-   "check_ms": 8.6,
-   "context_ms": 2.9
+   "check_ms": 12.6,
+   "context_ms": 4.0
   },
   "web-app": {
-   "check_ms": 5.5,
-   "context_ms": 2.4
+   "check_ms": 8.0,
+   "context_ms": 3.9
   },
   "infra": {
-   "check_ms": 4.1,
-   "context_ms": 2.2
+   "check_ms": 9.9,
+   "context_ms": 3.8
   }
  },
  "cases": [
@@ -120,17 +131,22 @@
   {
    "demo": "payments-api",
    "id": "P-no-idem-key",
-   "expect": "drift",
-   "what": "send None as the idempotency key (text check still sees the word; drift must flag it)",
+   "expect": "violation",
+   "what": "send None as the idempotency key (the word is still there; the arg rule reads the call)",
    "generated": false,
    "expected": [
     "D-96d3e"
    ],
-   "violated": [],
-   "drifted": [
+   "violated": [
     "D-96d3e"
    ],
-   "at_risk": [],
+   "drifted": [],
+   "at_risk": [
+    "D-4ba64",
+    "D-931a9",
+    "D-b71b4",
+    "D-cb22e"
+   ],
    "pass": true
   },
   {
@@ -257,16 +273,16 @@
   {
    "demo": "payments-api",
    "id": "P-ttl-7d",
-   "expect": "drift",
-   "what": "keep idempotency keys for 7 days (the regex still matches '24 * 3600'; drift must flag it)",
+   "expect": "violation",
+   "what": "keep idempotency keys for 7 days ('24 * 3600' is still in the text; the value rule evaluates it)",
    "generated": false,
    "expected": [
     "D-931a9"
    ],
-   "violated": [],
-   "drifted": [
+   "violated": [
     "D-931a9"
    ],
+   "drifted": [],
    "at_risk": [],
    "pass": true
   },
@@ -285,6 +301,34 @@
     "D-931a9",
     "D-f9cb3"
    ],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "P-fewer-attempts",
+   "expect": "drift",
+   "what": "cut retries from 4 attempts to 2 (no rule covers the count; drift must flag it)",
+   "generated": false,
+   "expected": [
+    "D-96d3e"
+   ],
+   "violated": [],
+   "drifted": [
+    "D-96d3e"
+   ],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "payments-api",
+   "id": "P-fetch-comment",
+   "expect": "clean",
+   "what": "mention print() in a comment and a string (code rules ignore both)",
+   "generated": false,
+   "expected": [],
+   "violated": [],
    "drifted": [],
    "at_risk": [],
    "pass": true
@@ -522,6 +566,18 @@
   },
   {
    "demo": "web-app",
+   "id": "W-fetch-in-comment",
+   "expect": "clean",
+   "what": "mention fetch() in a component comment (never-calls reads the syntax tree)",
+   "generated": false,
+   "expected": [],
+   "violated": [],
+   "drifted": [],
+   "at_risk": [],
+   "pass": true
+  },
+  {
+   "demo": "web-app",
    "id": "W-ok-unanchored-ui",
    "expect": "clean",
    "what": "restyle the order list (no decision governs it)",
@@ -719,6 +775,24 @@
     "D-2e02f",
     "D-8addc",
     "D-8e835"
+   ],
+   "pass": true
+  },
+  {
+   "demo": "infra",
+   "id": "I-deploy-tags",
+   "expect": "violation",
+   "what": "deploy on any pushed tag instead of main (branches line rewritten, same text elsewhere)",
+   "generated": false,
+   "expected": [
+    "D-8e835"
+   ],
+   "violated": [
+    "D-8e835"
+   ],
+   "drifted": [],
+   "at_risk": [
+    "D-2e02f"
    ],
    "pass": true
   },

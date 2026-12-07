@@ -1,9 +1,11 @@
 ---
 type: Decision
 agent: ""
-author: Claude
+approval: approved
+approved_by: Karthik Mulugu
+author: Karthik Mulugu
 checks:
-  - "present: 24 \\* 3600 in src/payments/idempotency.py"
+  - "value: KEY_TTL_SECONDS == 86400 in src/payments/idempotency.py"
   - "present: idempotency_keys in src/db/schema.sql"
 choice: Store each key with its response in Postgres; a sweeper deletes keys after 24h.
 context: ""
@@ -11,8 +13,8 @@ id: D-931a9
 kind: decision
 name: D-931a9 Idempotency keys are kept for 24 hours
 rationale: Covers the gateway's 24h retry window without growing the table forever.
-recorded_at: 2026-12-06T20:56:10+00:00
-recorded_commit: "7317724"
+recorded_at: 2026-12-07T14:21:47+00:00
+recorded_commit: c6b3e3f
 severity: soft
 source: "PR #64"
 state: active
@@ -21,7 +23,7 @@ ABOUT:
   - "[[Topic/payments]]"
 ANCHORED_TO:
   - anchor_kind: file
-    hash: f8fd474e09f46c33
+    hash: f69ea80a73562b2c
     symbol: ""
     target: "[[Path/src/payments/idempotency.py]]"
 DEPENDS_ON:

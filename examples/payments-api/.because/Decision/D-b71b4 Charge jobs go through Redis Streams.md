@@ -1,7 +1,9 @@
 ---
 type: Decision
 agent: ""
-author: Claude
+approval: approved
+approved_by: Karthik Mulugu
+author: Karthik Mulugu
 checks:
   - "present: xadd in src/worker/queue.py"
   - "absent: (?i)kafka in src/**/*.py"
@@ -11,8 +13,8 @@ id: D-b71b4
 kind: decision
 name: D-b71b4 Charge jobs go through Redis Streams
 rationale: We already run Redis; streams give at-least-once delivery with consumer groups, which idempotency keys make safe.
-recorded_at: 2026-12-06T20:56:10+00:00
-recorded_commit: "7317724"
+recorded_at: 2026-12-07T14:21:47+00:00
+recorded_commit: c6b3e3f
 severity: soft
 source: "PR #57"
 state: active
@@ -22,7 +24,7 @@ ABOUT:
   - "[[Topic/payments]]"
 ANCHORED_TO:
   - anchor_kind: file
-    hash: 1db0a1c9dd6c368e
+    hash: 6f91cb0f6131faf4
     symbol: ""
     target: "[[Path/src/worker/queue.py]]"
 DEPENDS_ON:

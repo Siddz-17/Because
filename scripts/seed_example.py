@@ -65,8 +65,8 @@ def main() -> None:
                   {"text": "exponential backoff without jitter",
                    "reason": "still synchronises clients that failed at the same moment"}],
         anchors=["src/payments/retry.py#charge_with_retry", "src/payments/retry.py#backoff_delay"],
-        checks=[r"present: idempotency_key in src/payments/retry.py",
-                r"present: random\.uniform in src/payments/retry.py",
+        checks=[r"arg: client.charge(idempotency_key != None) in src/**/*.py",
+                r"calls: random.uniform in src/payments/retry.py",
                 r"absent: time\.sleep\(\s*1(\.0)?\s*\) in src/**/*.py"],
         source="incident INC-88 postmortem"), supersedes=old_retry,
         supersede_reason="INC-88: fixed-delay retries synchronised and caused double charges")
@@ -115,7 +115,7 @@ def main() -> None:
         rejected=[{"text": "print statements for debugging output", "reason": "unstructured, unsearchable in Loki"},
                   {"text": "stdlib logging.basicConfig", "reason": "free-text format, inconsistent fields"}],
         anchors=["src/common/log.py#get_logger"],
-        checks=[r"absent: \bprint\( in src/**/*.py", r"present: def get_logger in src/common/log.py"],
+        checks=[r"never-calls: print in src/**/*.py", r"present: def get_logger in src/common/log.py"],
         source="incident INC-88 postmortem"))
 
     rec(D(
@@ -137,7 +137,7 @@ def main() -> None:
         rejected=[{"text": "keep idempotency keys forever", "reason": "unbounded table growth"},
                   {"text": "keep keys in Redis with a TTL", "reason": "a Redis failover could forget keys and allow double charges"}],
         anchors=["src/payments/idempotency.py"],
-        checks=[r"present: 24 \* 3600 in src/payments/idempotency.py",
+        checks=[r"value: KEY_TTL_SECONDS == 86400 in src/payments/idempotency.py",
                 r"present: idempotency_keys in src/db/schema.sql"],
         depends_on=[retry, postgres], source="PR #64"))
 

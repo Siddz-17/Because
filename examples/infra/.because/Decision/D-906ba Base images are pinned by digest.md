@@ -1,7 +1,9 @@
 ---
 type: Decision
 agent: ""
-author: Claude
+approval: approved
+approved_by: Karthik Mulugu
+author: Karthik Mulugu
 checks:
   - "absent: ^FROM\\s+\\S+:latest in **/Dockerfile*"
   - "present: @sha256: in Dockerfile"
@@ -11,8 +13,8 @@ id: D-906ba
 kind: constraint
 name: D-906ba Base images are pinned by digest
 rationale: The same bytes run in CI, staging and prod, and every base-image change is reviewed.
-recorded_at: 2026-12-06T20:56:10+00:00
-recorded_commit: "7317724"
+recorded_at: 2026-12-07T14:21:47+00:00
+recorded_commit: c6b3e3f
 severity: hard
 source: incident OPS-7
 state: active

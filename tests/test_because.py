@@ -9,54 +9,7 @@ import pytest
 from because import capture, context, export, hook, model, vault
 from because.model import NewDecision as D
 
-RETRY = '''import random, time
-
-
-def charge_with_retry(client, req, attempts=4):
-    # full jitter
-    for i in range(attempts):
-        try:
-            return client.charge(req, idempotency_key=req.key)
-        except TimeoutError:
-            time.sleep(random.uniform(0, 2 ** i))
-    raise TimeoutError
-'''
-
-
-def git(root, *args):
-    subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
-
-
-@pytest.fixture
-def repo(tmp_path):
-    root = tmp_path / "repo"
-    (root / "src" / "pay").mkdir(parents=True)
-    (root / "src" / "pay" / "retry.py").write_text(RETRY)
-    (root / "src" / "pay" / "log.py").write_text("import logging\nlog = logging.getLogger(__name__)\n")
-    git(root, "init", "-q", "-b", "main")
-    git(root, "config", "user.email", "t@example.com")
-    git(root, "config", "user.name", "Tester")
-    git(root, "add", "-A")
-    git(root, "commit", "-qm", "init")
-    vault.init(root)
-    return root
-
-
-def _retry_decision(**kw):
-    base = dict(title="Jittered retries with idempotency keys", choice="full jitter + idempotency_key",
-                rationale="INC-88 thundering herd and double charges", kind="constraint",
-                severity="hard", anchors=["src/pay/retry.py#charge_with_retry"],
-                checks=[r"present: idempotency_key in src/pay/*.py",
-                        r"absent: time\.sleep\(1\) in src/**/*.py"],
-                rejected=[{"text": "fixed 1 second sleep between retries", "reason": "thundering herd"}],
-                topics=["payments"])
-    base.update(kw)
-    return D(**base)
-
-
-def _status(root):
-    with vault.open_vault(root, read_only=True) as c:
-        return {d["id"]: d for d in model.validity(root, c)}
+from helpers import RETRY, _retry_decision, _status, git  # noqa: F401
 
 
 def test_vault_is_markdown_notes(repo):
@@ -223,9 +176,13 @@ def _note(repo, did):
 def test_doctor_catches_each_problem(repo):
     from because import integrity
     a = model.record(repo, _retry_decision())["id"]
+    banned = r"absent: idempotency_key in src/pay/*.py"
+    with pytest.raises(ValueError, match="contradicts"):  # refused at record time...
+        model.record(repo, D(title="Retries are banned", choice="no retries", rationale="r", checks=[banned]))
     b = model.record(repo, D(title="Retries are banned", choice="no retries", rationale="r",
-                             anchors=["src/pay/log.py"], checks=[r"absent: idempotency_key in src/pay/*.py"],
-                             depends_on=[a]))["id"]
+                             anchors=["src/pay/log.py"], depends_on=[a]))["id"]
+    with vault.open_vault(repo) as conn:  # ...but a hand edit or a merge can still bring one in
+        conn.execute("MATCH (d:Decision {id: $id}) SET d.checks = [$c]", {"id": b, "c": banned})
     c = model.record(repo, D(title="Floating note", choice="c", rationale="nothing anchors this"))["id"]
     model.link(repo, a, "depends_on", b)                      # a -> b -> a: a cycle
     model.link(repo, a, "conflicts_with", c)

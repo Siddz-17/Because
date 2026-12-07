@@ -1,7 +1,9 @@
 ---
 type: Decision
 agent: ""
-author: Claude
+approval: approved
+approved_by: Karthik Mulugu
+author: Karthik Mulugu
 checks:
   - "present: block_public_acls\\s*=\\s*true in infra/*.tf"
   - "present: restrict_public_buckets\\s*=\\s*true in infra/*.tf"
@@ -11,8 +13,8 @@ id: D-439a8
 kind: constraint
 name: D-439a8 Every S3 bucket blocks public access
 rationale: A public bucket is the most common cloud data leak; making it structural beats reviewing ACLs.
-recorded_at: 2026-12-06T20:56:10+00:00
-recorded_commit: "7317724"
+recorded_at: 2026-12-07T14:21:47+00:00
+recorded_commit: c6b3e3f
 severity: hard
 source: audit 2025-Q4
 state: active

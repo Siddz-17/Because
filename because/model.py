@@ -19,11 +19,13 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import os
+import re
 import secrets
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import anchors as anc
+from . import paths
 from . import checks as chk
 from . import gitops
 from .vault import note_name, open_vault, rows
@@ -74,6 +76,10 @@ class NewDecision:
             e = chk.validate(c)
             if e:
                 errs.append(e)
+        for a in self.anchors:
+            e = paths.problem(a.partition("#")[0].strip())
+            if e:
+                errs.append(f"anchor {a!r}: {e}")
         for r in self.rejected:
             if not r.get("text") or not r.get("reason"):
                 errs.append("each rejected alternative needs 'text' and 'reason'")
@@ -108,10 +114,18 @@ def record(root: Path, d: NewDecision, supersedes: str = "", supersede_reason: s
         fps.append({"path": a.path, "symbol": a.symbol, "hash": h, "kind": kind,
                     "path_kind": "dir" if kind == "dir" else "file",
                     "name": a.path})
+    pending = bool(d.agent) and not os.environ.get("BECAUSE_AUTO_APPROVE")
     with open_vault(root) as conn:
         if supersedes and not rows(conn, "MATCH (o:Decision {id: $id}) RETURN o.id AS id",
                                    {"id": supersedes}):
             raise ValueError(f"cannot supersede {supersedes}: no such decision")
+        from . import integrity  # lazy: integrity builds on this module
+        others = [x for x in rows(conn, """MATCH (x:Decision {state: 'active'})
+                                          RETURN x.id AS id, x.checks AS checks""") if x["id"] != supersedes]
+        clash = integrity.contradictions(others, {"id": "(new)", "checks": d.checks})
+        if clash:
+            raise ValueError("this decision contradicts an active one: " + "; ".join(f["message"] for f in clash)
+                             + ". Supersede that decision instead, or change the rule.")
         for dep in d.depends_on:
             if not rows(conn, "MATCH (o:Decision {id: $id}) RETURN o.id AS id", {"id": dep}):
                 raise ValueError(f"depends_on {dep}: no such decision")
@@ -122,7 +136,13 @@ def record(root: Path, d: NewDecision, supersedes: str = "", supersede_reason: s
             "choice": d.choice.strip(), "rationale": d.rationale.strip(), "checks": d.checks,
             "author": d.author or gitops.user(root), "agent": d.agent, "source": d.source,
             "recorded_at": _now(), "recorded_commit": gitops.head(root),
+            # provenance: decisions proposed by an agent wait for a person to approve them
+            "approval": "pending" if pending else "approved",
+            "approved_by": "" if pending else (d.author or gitops.user(root)),
         }
+        if pending and supersedes:  # an agent may propose replacing a decision, not replace it
+            props["proposed_supersedes"] = supersedes
+            props["proposed_reason"] = supersede_reason or d.rationale
         conn.autocommit = False
         try:
             conn.execute("CREATE (d:Decision) SET d = $p", {"p": props})
@@ -151,7 +171,7 @@ def record(root: Path, d: NewDecision, supersedes: str = "", supersede_reason: s
                 UNWIND $deps AS dep
                 MATCH (d:Decision {id: $id}), (o:Decision {id: dep})
                 CREATE (d)-[:DEPENDS_ON]->(o)""", {"id": did, "deps": d.depends_on})
-            if supersedes:
+            if supersedes and not pending:
                 conn.execute("""
                     MATCH (d:Decision {id: $id}), (o:Decision {id: $old})
                     SET o.state = 'superseded'
@@ -165,7 +185,38 @@ def record(root: Path, d: NewDecision, supersedes: str = "", supersede_reason: s
         finally:
             conn.autocommit = True
     return {"id": did, "name": props["name"], "anchors": [str(a) for a in parsed],
-            "supersedes": supersedes or None}
+            "supersedes": None if pending else (supersedes or None), "approval": props["approval"],
+            **({"note": "Recorded as a proposal. A person approves it with `because approve "
+                + did + "`" + (f"; {supersedes} stays active until then." if supersedes else ".")} if pending else {})}
+
+
+def approve(root: Path, did: str, approver: str) -> dict:
+    """A person accepts an agent's proposal. Applies any supersession it proposed."""
+    root = Path(root)
+    with open_vault(root) as conn:
+        r = rows(conn, """MATCH (d:Decision {id: $id}) RETURN d.approval AS approval,
+                          d.proposed_supersedes AS old, d.proposed_reason AS reason, d.state AS state""", {"id": did})
+        if not r:
+            raise ValueError(f"unknown decision {did}")
+        r = r[0]
+        if r["state"] != "active":
+            raise ValueError(f"{did} is {r['state']}")
+        conn.autocommit = False
+        try:
+            conn.execute("""MATCH (d:Decision {id: $id}) SET d.approval = 'approved', d.approved_by = $by,
+                            d.approved_at = $at""", {"id": did, "by": approver, "at": _now()})
+            if r["old"]:
+                conn.execute("""MATCH (d:Decision {id: $id}), (o:Decision {id: $old})
+                                SET o.state = 'superseded'
+                                CREATE (d)-[:SUPERSEDES {reason: $reason, at: $at}]->(o)""",
+                             {"id": did, "old": r["old"], "reason": r["reason"] or "", "at": _now()})
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.autocommit = True
+    return {"id": did, "approved_by": approver, "superseded": r["old"] or None}
 
 
 def link(root: Path, a: str, relation: str, b: str) -> None:
@@ -199,8 +250,10 @@ def confirm(root: Path, did: str, note: str = "") -> dict:
         updated = []
         for a in anchors:
             kind, h = anc.fingerprint(root, anc.Anchor(a["path"], a["symbol"] or ""))
-            if kind == "missing":
-                raise ValueError(f"{a['path']}#{a['symbol']} is gone; supersede or retire {did} instead")
+            if kind in ("missing", "unsafe"):
+                raise ValueError(f"{a['path']}#{a['symbol']} is gone or outside the repo; supersede or retire {did} instead")
+            if kind == "unparseable":
+                raise ValueError(f"{a['path']} does not parse; fix it before confirming {did}")
             conn.execute("""MATCH (d:Decision {id: $id})-[a:ANCHORED_TO]->(p:Path {path: $path})
                             WHERE a.symbol = $symbol SET a.hash = $h""",
                          {"id": did, "path": a["path"], "symbol": a["symbol"] or "", "h": h})
@@ -214,26 +267,56 @@ def confirm(root: Path, did: str, note: str = "") -> dict:
 
 # --------------------------------------------------------------------------- validity
 def _evaluate(root: Path, d: dict) -> dict:
-    reasons, status = [], VALID
+    """Status plus the evidence for it: which anchor, which lines, which commit, which check."""
+    reasons, status, evidence = [], VALID, []
+    worse = lambda s: min(status, s, key=_RANK.get)  # noqa: E731
     for a in d["anchors"]:
-        kind, h = anc.fingerprint(root, anc.Anchor(a["path"], a["symbol"] or ""))
-        label = f"{a['path']}#{a['symbol']}" if a["symbol"] else a["path"]
-        if kind == "missing":
+        anchor = anc.Anchor(a["path"], a["symbol"] or "")
+        kind, h = anc.fingerprint(root, anchor)
+        label = str(anchor)
+        if kind == "unsafe":
+            reasons.append(f"anchor {label} points outside the repository and is ignored")
+            status = worse(ORPHANED)
+        elif kind == "missing":
             reasons.append(f"anchor {label} no longer exists")
-            status = min(status, ORPHANED, key=_RANK.get)
-        elif a["hash"] and h != a["hash"] and anc.legacy_fingerprint(
-                root, anc.Anchor(a["path"], a["symbol"] or "")) != a["hash"]:
-            moved = gitops.commits_since(root, d.get("since_commit") or "", a["path"],
-                                         d.get("since_time") or "")
+            status = worse(ORPHANED)
+        elif kind == "unparseable":
+            reasons.append(f"{a['path']} does not parse, so {label} can't be verified until it does")
+            status = worse(DRIFTED)
+        elif a["hash"] and h != a["hash"] and a["hash"] not in anc.legacy_fingerprints(root, anchor):
+            since = d.get("since_commit") or ""
+            moved = gitops.commits_since(root, since, a["path"], d.get("since_time") or "")
+            meant = gitops.commits_mentioning(root, since, a["path"], d["id"], d.get("since_time") or "")
             reasons.append(f"{label} changed since the decision was recorded or last confirmed"
-                           + (f" (by: {'; '.join(moved[:3])})" if moved else ""))
-            status = min(status, DRIFTED, key=_RANK.get)
+                           + (f" (by: {'; '.join(moved[:3])})" if moved else "")
+                           + (f"; the change names {d['id']} in {meant[0].split()[0]}, so it looks intentional:"
+                              f" confirm or supersede" if meant else ""))
+            excerpt = gitops.diff_excerpt(root, since, a["path"], lines=anc.symbol_lines(root, anchor))
+            evidence.append({"kind": "drift", "anchor": label, "commits": moved[:3], "intentional": bool(meant),
+                             "diff": excerpt})
+            status = worse(DRIFTED)
     for c in d["checks"] or []:
         res = chk.run(root, c)
         if not res.ok:
             reasons.append(f"check failed: {c} -> {'; '.join(res.evidence)}")
+            evidence.append({"kind": "check", "check": c, "lines": res.evidence})
             status = VIOLATED
-    return {"status": status, "reasons": reasons}
+    return {"status": status, "reasons": reasons, "evidence": evidence, "confidence": confidence(d)}
+
+
+_CODE_RULE = re.compile(r"^\s*(calls|never-calls|arg|value|config)\s*:")
+
+
+def confidence(d: dict) -> str:
+    """How much a VALID status can be trusted. high: a rule reads the code's structure and a
+    symbol is anchored; medium: some rule or a symbol anchor; low: only whole files or folders."""
+    checks = d.get("checks") or []
+    symbols = any(a.get("symbol") for a in d.get("anchors") or [])
+    if symbols and any(_CODE_RULE.match(c) for c in checks):
+        return "high"
+    if checks or symbols:
+        return "medium"
+    return "low"
 
 
 def load(conn, ids: list[str] | None = None, include_inactive: bool = False) -> list[dict]:
@@ -259,6 +342,8 @@ def load(conn, ids: list[str] | None = None, include_inactive: bool = False) -> 
                d.state AS state, d.context AS context, d.choice AS choice,
                d.rationale AS rationale, d.checks AS checks, d.source AS source,
                d.author AS author, d.agent AS agent, d.recorded_at AS recorded_at,
+               coalesce(d.approval, 'approved') AS approval, d.approved_by AS approved_by,
+               d.proposed_supersedes AS proposed_supersedes,
                coalesce(d.reviewed_commit, d.recorded_commit) AS since_commit,
                coalesce(d.reviewed_at, d.recorded_at) AS since_time,
                anchors, rejected, topics, replaced, depends_on,
@@ -266,23 +351,67 @@ def load(conn, ids: list[str] | None = None, include_inactive: bool = False) -> 
         ORDER BY d.recorded_at""", {"ids": ids, "all": include_inactive})
 
 
+def _closure(by_id: dict, start: list[str]) -> set[str]:
+    """`start` plus everything it depends on, transitively. Cycle-safe, no depth limit."""
+    seen, stack = set(), list(start)
+    while stack:
+        i = stack.pop()
+        if i in seen or i not in by_id:
+            continue
+        seen.add(i)
+        stack.extend(by_id[i]["depends_on"])
+    return seen
+
+
+def _chain_to_broken(by_id: dict, start: str, broken: set[str]) -> list[str] | None:
+    """Shortest DEPENDS_ON path from `start` to a broken decision (breadth-first, cycle-safe)."""
+    prev, frontier, seen = {}, [start], {start}
+    while frontier:
+        nxt = []
+        for i in frontier:
+            for dep in by_id.get(i, {}).get("depends_on", []):
+                if dep in seen:
+                    continue
+                seen.add(dep)
+                prev[dep] = i
+                if dep in broken:
+                    chain = [dep]
+                    while chain[-1] != start:
+                        chain.append(prev[chain[-1]])
+                    return chain[::-1]
+                nxt.append(dep)
+        frontier = nxt
+    return None
+
+
 def validity(root: Path, conn, ids: list[str] | None = None) -> list[dict]:
-    """Judge every active decision against the working tree, then propagate risk along DEPENDS_ON."""
+    """Judge active decisions against the working tree, then propagate risk along DEPENDS_ON.
+
+    With `ids`, only those decisions and the ones they depend on (transitively) are evaluated,
+    so asking about one file stays fast in a large vault. Risk propagation has no hop limit
+    and terminates on dependency cycles."""
     root = Path(root)
-    decisions = load(conn)  # all active: dependencies may sit outside `ids`
+    if ids is not None:  # load only what is asked about and what it builds on
+        deps: dict = {}
+        for r in rows(conn, """MATCH (a:Decision {state: 'active'})-[:DEPENDS_ON]->(b:Decision {state: 'active'})
+                               RETURN a.id AS a, b.id AS b"""):
+            deps.setdefault(r["a"], []).append(r["b"])
+        wanted = _closure({i: {"depends_on": deps.get(i, [])} for i in set(deps) | set(ids)
+                           | {b for v in deps.values() for b in v}}, ids)
+        decisions = load(conn, ids=sorted(wanted))
+    else:
+        decisions = load(conn)
     by_id = {d["id"]: d for d in decisions}
-    for d in decisions:
-        d.update(_evaluate(root, d))
-    broken = [d["id"] for d in decisions if d["status"] in (VIOLATED, ORPHANED)]
-    if broken:
-        # a decision built on a broken one is at risk, however many hops away
-        for r in rows(conn, """
-                MATCH path = (d:Decision {state: 'active'})-[:DEPENDS_ON*1..6]->(b:Decision)
-                WHERE b.id IN $broken
-                RETURN d.id AS id, [n IN nodes(path) | n.id] AS chain""", {"broken": broken}):
-            d = by_id.get(r["id"])
-            if d and d["status"] in (VALID, DRIFTED):
+    scope = _closure(by_id, [i for i in ids if i in by_id]) if ids is not None else set(by_id)
+    for i in scope:
+        by_id[i].update(_evaluate(root, by_id[i]))
+    broken = {i for i in scope if by_id[i]["status"] in (VIOLATED, ORPHANED)}
+    for i in sorted(scope):
+        d = by_id[i]
+        if broken and d["status"] in (VALID, DRIFTED):
+            chain = _chain_to_broken(by_id, i, broken)
+            if chain:
                 d["status"] = AT_RISK if d["status"] == VALID else d["status"]
-                d["reasons"].append("depends on broken decision: " + " -> ".join(r["chain"]))
-    out = [d for d in decisions if ids is None or d["id"] in ids]
+                d["reasons"].append("depends on broken decision: " + " -> ".join(chain))
+    out = [by_id[i] for i in scope if ids is None or i in ids]
     return sorted(out, key=lambda d: (_RANK[d["status"]], d["id"]))

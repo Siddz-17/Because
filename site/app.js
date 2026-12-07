@@ -43,7 +43,10 @@ async function text(path) {
 // fetch many files at once (GitHub imports read lazily; this keeps checks fast)
 async function prefetch(paths, n = 8) {
   const todo = paths.filter(p => !S.cache.has(p) && S.files.get(p)?.url);
-  for (let i = 0; i < todo.length; i += n) await Promise.all(todo.slice(i, i + n).map(text));
+  for (let i = 0; i < todo.length; i += n) {
+    if (todo.length > 16) setBusy(`Reading files from GitHub: ${Math.min(i + n, todo.length)} of ${todo.length}…`);
+    await Promise.all(todo.slice(i, i + n).map(text));
+  }
 }
 const exists = p => S.files.has(p) || [...S.files.keys()].some(k => k.startsWith(p + "/"));
 function globRx(glob) {
@@ -103,14 +106,27 @@ function loadDecisions() {
     WITH d, anchors, rejected, replaced, collect(dep.id) AS depends_on
     OPTIONAL MATCH (d)-[:ABOUT]->(t:Topic)
     RETURN d.id AS id, d.title AS title, d.kind AS kind, d.severity AS severity, d.state AS state, d.choice AS choice,
-           d.rationale AS why, d.context AS context, d.checks AS checks, d.source AS source, d._file AS file,
+           d.rationale AS why, d.context AS context, d.checks AS checks, d.source AS source, d._file AS file, coalesce(d.approval, 'approved') AS approval, d.approved_by AS approved_by,
            anchors, rejected, replaced, depends_on, collect(t.name) AS topics, d.recorded_at AS rec ORDER BY rec`);
 }
+const unsafePath = p => /^([\/\\~]|[A-Za-z]:)/.test(p) || p.split(/[\/\\]/).includes("..");
 async function runCheck(check) {
+  const codeGlob = Rules.glob(check);
+  if (codeGlob) {
+    if (unsafePath(codeGlob)) return { check, ok: false, ev: [`unsafe path ${codeGlob}: paths must stay inside the repository`] };
+    const g = globRx(codeGlob);
+    const matched = [...S.files.keys()].sort().filter(p => g.test(p) && !SKIP.test(p) && !p.startsWith(".because/"));
+    await prefetch(matched);
+    const files = []; for (const p of matched) files.push({ path: p, text: (await text(p)) || "" });
+    const r = Rules.run(check, files);
+    return { check, ok: r.ok, ev: r.ev };
+  }
   let m = check.match(/^\s*(exists|missing)\s*:\s*(\S+)\s*$/);
+  if (m && unsafePath(m[2])) return { check, ok: false, ev: [`unsafe path ${m[2]}: paths must stay inside the repository`] };
   if (m) { const e = exists(m[2]); const ok = m[1] === "exists" ? e : !e; return { check, ok, ev: ok ? [] : [`${m[2]} ${m[1] === "exists" ? "is missing" : "exists"}`] }; }
   m = check.match(/^\s*(absent|present)\s*:\s*(.+?)\s+in\s+(\S+)\s*$/);
   if (!m) return { check, ok: false, ev: ["can't parse this check"] };
+  if (unsafePath(m[3])) return { check, ok: false, ev: [`unsafe path ${m[3]}: paths must stay inside the repository`] };
   let rx; try { rx = pyRx(m[2]); } catch { return { check, ok: false, ev: ["bad regular expression"] }; }
   const g = globRx(m[3]), hits = [];
   const matched = [...S.files.keys()].sort().filter(p => g.test(p) && !SKIP.test(p) && !p.startsWith(".because/"));
@@ -140,9 +156,25 @@ async function judge() {
     }
     for (const c of d.checks || []) { const r = await runCheck(c); d.results.push(r); if (!r.ok) { d.status = "VIOLATED"; d.reasons.push(`check failed: ${c}`); } }
   }
-  const broken = active.filter(d => d.status === "VIOLATED" || d.status === "ORPHANED").map(d => d.id);
-  if (broken.length) for (const r of q(`MATCH path = (d:Decision {state: 'active'})-[:DEPENDS_ON*1..6]->(b:Decision) WHERE b.id IN $b RETURN d.id AS id, [n IN nodes(path) | n.id] AS chain`, { b: broken })) {
-    const d = active.find(x => x.id === r.id); if (d && d.status === "VALID") { d.status = "AT_RISK"; } if (d && !broken.includes(d.id)) d.reasons.push("depends on broken decision: " + r.chain.join(" → "));
+  const broken = new Set(active.filter(d => d.status === "VIOLATED" || d.status === "ORPHANED").map(d => d.id));
+  const byId = Object.fromEntries(active.map(d => [d.id, d]));
+  if (broken.size) for (const d of active) {  // breadth-first, cycle-safe, no hop limit
+    if (broken.has(d.id)) continue;
+    const prev = {}, seen = new Set([d.id]); let frontier = [d.id], hit = null;
+    while (frontier.length && !hit) {
+      const next = [];
+      for (const i of frontier) for (const dep of (byId[i]?.depends_on || [])) {
+        if (seen.has(dep)) continue; seen.add(dep); prev[dep] = i;
+        if (broken.has(dep)) { hit = dep; break; } next.push(dep);
+      }
+      frontier = next;
+    }
+    if (hit) { const chain = [hit]; while (chain[chain.length - 1] !== d.id) chain.push(prev[chain[chain.length - 1]]);
+      if (d.status === "VALID") d.status = "AT_RISK"; d.reasons.push("depends on broken decision: " + chain.reverse().join(" → ")); }
+  }
+  for (const d of active) {
+    const sym = d.anchors.some(a => a.symbol), code = (d.checks || []).some(c => /^\s*(calls|never-calls|arg|value|config)\s*:/.test(c));
+    d.confidence = sym && code ? "high" : (d.checks || []).length || sym ? "medium" : "low";
   }
   active.sort((a, b) => RANK[a.status] - RANK[b.status] || (a.severity === "hard" ? -1 : 1));
   S.judged = active; S.all = all; S.byId = Object.fromEntries(all.map(d => [d.id, d]));
@@ -153,13 +185,27 @@ async function judge() {
 const pill = st => `<span class="pill s-${st}">${st.replace("_", " ").toLowerCase()}</span>`;
 function card(d, open = false) {
   const res = (d.results || []).map(r => `<li class="${r.ok ? "pass" : "fail"}"><code>${esc(r.check)}</code>${r.ev.map(e => `<div class="ev">${esc(e)}</div>`).join("")}</li>`).join("");
-  return `<details class="dcard" ${open ? "open" : ""}><summary>${pill(d.status || d.state)}<span class="did">${esc(d.id)}</span><span class="dtitle">${esc(d.title)}</span><span class="sev">${esc(d.kind)}, ${esc(d.severity)}</span></summary>
+  const down = downstream(d.id), files = [...new Set(down.flatMap(x => (S.byId[x.id]?.anchors || []).map(a => a.path)))];
+  const tags = `${d.approval === "pending" ? `<span class="chip2">proposed by an agent</span>` : ""}${d.confidence ? `<span class="chip2" title="How much a valid status can be trusted">${d.confidence} confidence</span>` : ""}`;
+  return `<details class="dcard" ${open ? "open" : ""}><summary>${pill(d.status || d.state)}<span class="did">${esc(d.id)}</span><span class="dtitle">${esc(d.title)}${tags}</span><span class="sev">${esc(d.kind)}, ${esc(d.severity)}</span></summary>
     <div class="dbody"><p><b>Choice.</b> ${esc(d.choice)}</p><p><b>Why.</b> ${esc(d.why)}</p>${d.context ? `<p class="mute">${esc(d.context)}</p>` : ""}
     ${(d.reasons || []).length ? `<ul class="reasons">${d.reasons.map(r => `<li>${esc(r)}</li>`).join("")}</ul>` : ""}
     ${res ? `<p class="lbl">Checks</p><ul class="checks">${res}</ul>` : ""}
     ${d.rejected.length ? `<p class="lbl">Rejected</p><ul class="rej">${d.rejected.map(r => `<li><b>${esc(r.text)}</b>: ${esc(r.reason)}</li>`).join("")}</ul>` : ""}
-    ${d.replaced.length ? `<p class="lbl">Replaced</p><ul class="rej">${d.replaced.map(r => `<li><b>${esc(r.id)}</b> ${esc(r.title)}: ${esc(r.reason)}</li>`).join("")}</ul>` : ""}
+    ${d.replaced.length ? `<p class="lbl">What changed</p>${d.replaced.map(r => { const o = S.byId[r.id] || {}; return `<div class="cmp"><div class="was"><b>Before (${esc(r.id)})</b><br>${esc(o.choice || r.title)}</div><div><b>Now (${esc(d.id)})</b><br>${esc(d.choice)}</div></div><p class="mute">Reason: ${esc(r.reason)}</p>`; }).join("")}` : ""}
+    ${down.length ? `<p class="lbl">If this breaks</p><p>${down.length} decision(s) build on it: ${down.map(x => `<b>${esc(x.id)}</b>${x.hops > 1 ? ` (${x.hops} steps away)` : ""}`).join(", ")}${files.length ? `. They govern ${files.map(f => `<code>${esc(f)}</code>`).join(" ")}` : ""}.</p>` : ""}
     <p class="meta">${d.anchors.map(a => `<code>${esc(a.symbol ? a.path + "#" + a.symbol : a.path)}</code>`).join(" ")}${d.depends_on.length ? ` · depends on ${d.depends_on.map(esc).join(", ")}` : ""}${d.source ? ` · ${esc(d.source)}` : ""}</p></div></details>`;
+}
+
+// everything that depends on `id`, directly or through others, with the number of steps
+function downstream(id) {
+  const all = S.all || [], out = [], seen = new Set([id]); let frontier = [id], hops = 0;
+  while (frontier.length) {
+    hops++; const next = [];
+    for (const x of all) if (x.state === "active" && !seen.has(x.id) && (x.depends_on || []).some(dep => frontier.includes(dep))) { seen.add(x.id); out.push({ id: x.id, hops }); next.push(x.id); }
+    frontier = next;
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------- tabs
@@ -170,6 +216,13 @@ function renderCheck() {
   const statuses = ["VALID", "DRIFTED", "VIOLATED", "ORPHANED", "AT_RISK"].filter(k => c(k));
   if (f.status !== "ALL" && !statuses.includes(f.status)) f.status = "ALL";
   $("#filters").hidden = j.length < 4;
+  const conf = k => j.filter(d => d.confidence === k).length, pending = j.filter(d => d.approval === "pending").length;
+  const codeRules = j.reduce((n, d) => n + (d.checks || []).filter(c => /^\s*(calls|never-calls|arg|value|config)\s*:/.test(c)).length, 0);
+  const textRules = j.reduce((n, d) => n + (d.checks || []).length, 0) - codeRules, unverifiable = j.filter(d => !d.anchors.length && !(d.checks || []).length).length;
+  $("#health").hidden = !j.length;
+  $("#health").innerHTML = j.length ? `<span>Rules: <b>${codeRules}</b> on code structure, <b>${textRules}</b> on text</span>
+    <span>Verification confidence: <b>${conf("high")}</b> high, <b>${conf("medium")}</b> medium, <b>${conf("low")}</b> low</span>
+    ${unverifiable ? `<span class="bad">${unverifiable} decision(s) nothing can verify</span>` : ""}${pending ? `<span>${pending} agent proposal(s) waiting for approval</span>` : ""}` : "";
   $("#statusChips").innerHTML = [["ALL", j.length], ...statuses.map(k => [k, c(k)])].map(([k, n]) =>
     `<button class="btn" type="button" data-status="${k}" aria-pressed="${f.status === k}">${k === "ALL" ? "All" : k.replace("_", " ").toLowerCase()} ${n}</button>`).join("");
   const needle = f.text.trim().toLowerCase();
@@ -318,7 +371,9 @@ function runQuery() {
 
 // ---------------------------------------------------------------- loading
 async function refresh(msg) {
+  const wasBusy = !$("#busy").hidden && $("#busy").textContent;
   await judge(); S.ready = true;
+  if (!wasBusy || /^Reading files/.test($("#busy").textContent)) setBusy("");
   renderCheck(); renderFiles(); renderGraph(); renderRecord(); renderChips(); renderQueryExamples();
   const n = q("MATCH (d:Decision) WITH count(d) AS d MATCH (a:Alternative) RETURN d, count(a) AS a")[0] || { d: 0, a: 0 };
   $("#status").innerHTML = `<b>${esc(S.name)}</b> · ${S.files.size} files · ${n.d} decisions · ${n.a} rejected alternatives${msg ? " · " + esc(msg) : ""}`;
@@ -397,6 +452,19 @@ $("#tabs").addEventListener("keydown", e => { const tabs = [...document.querySel
 S.demos = [];
 $("#folder").addEventListener("change", e => loadFolder(e.target.files).catch(err => { setBusy(""); $("#status").textContent = "Couldn't read that folder: " + err.message; }));
 $("#recheck").addEventListener("click", async () => { await refresh(); });
+function download(name, type, body) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([body], { type })); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+$("#exportJson").addEventListener("click", () => {
+  const nodes = (S.all || []).map(d => ({ id: d.id, title: d.title, state: d.state, status: S.judged.find(x => x.id === d.id)?.status || d.state, kind: d.kind, severity: d.severity, anchors: d.anchors }));
+  const edges = (S.all || []).flatMap(d => [...(d.depends_on || []).map(t => ({ from: d.id, to: t, type: "DEPENDS_ON" })), ...(d.replaced || []).map(r => ({ from: d.id, to: r.id, type: "SUPERSEDES" }))]);
+  download(`${(S.name || "because").replace(/[^\w.-]+/g, "-")}-decisions.json`, "application/json", JSON.stringify({ repository: S.name, exported: new Date().toISOString(), nodes, edges }, null, 2));
+});
+$("#exportSvg").addEventListener("click", () => {
+  const svg = $("#graph").cloneNode(true); svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  const cs = getComputedStyle(document.documentElement); svg.setAttribute("style", `font-family:sans-serif;background:${cs.getPropertyValue("--bg") || "#fff"}`);
+  download(`${(S.name || "because").replace(/[^\w.-]+/g, "-")}-graph.svg`, "image/svg+xml", new XMLSerializer().serializeToString(svg));
+});
+try { if (!localStorage.getItem("because.onboarded")) $("#onboard").hidden = false; } catch { $("#onboard").hidden = false; }
+$("#onboardClose").addEventListener("click", () => { $("#onboard").hidden = true; try { localStorage.setItem("because.onboarded", "1"); } catch {} });
 $("#dfind").addEventListener("input", e => { (S.filter ||= { status: "ALL", text: "" }).text = e.target.value; renderCheck(); });
 $("#statusChips").addEventListener("click", e => { const b = e.target.closest("[data-status]"); if (!b) return; (S.filter ||= { status: "ALL", text: "" }).status = b.dataset.status; renderCheck(); });
 $("#breakBtn").addEventListener("click", async () => {

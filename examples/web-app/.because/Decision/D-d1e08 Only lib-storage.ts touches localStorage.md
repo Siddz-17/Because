@@ -1,7 +1,9 @@
 ---
 type: Decision
 agent: ""
-author: Claude
+approval: approved
+approved_by: Karthik Mulugu
+author: Karthik Mulugu
 checks:
   - "absent: localStorage\\. in src/components/**/*"
   - "absent: localStorage\\. in src/state/**/*"
@@ -12,8 +14,8 @@ id: D-d1e08
 kind: constraint
 name: D-d1e08 Only lib-storage.ts touches localStorage
 rationale: One place to handle unavailable storage and to migrate key shapes between releases.
-recorded_at: 2026-12-06T20:56:10+00:00
-recorded_commit: "7317724"
+recorded_at: 2026-12-07T14:21:47+00:00
+recorded_commit: c6b3e3f
 severity: hard
 source: incident WEB-31
 state: active

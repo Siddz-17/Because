@@ -24,6 +24,7 @@ Rules we follow so the vault stays git-friendly:
 from __future__ import annotations
 
 import os
+import time
 import re
 from contextlib import contextmanager
 from pathlib import Path
@@ -93,17 +94,71 @@ def _bootstrap(vp: Path) -> None:
         relate.connect(str(vp)).close()
 
 
+class VaultBusy(RuntimeError):
+    pass
+
+
+@contextmanager
+def _writer_lock(vp: Path, timeout: float):
+    """One writer at a time across processes (CLI, MCP server, hooks, CI). The lock file lives
+    in the gitignored engine folder. Readers never take it."""
+    lock_dir = vp / ".relate"
+    lock_dir.mkdir(exist_ok=True)
+    f = open(lock_dir / "because.lock", "a+")
+    deadline, delay = time.monotonic() + timeout, 0.02
+    try:
+        while True:
+            try:
+                if os.name == "nt":
+                    import msvcrt
+                    f.seek(0)
+                    msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                if time.monotonic() > deadline:
+                    raise VaultBusy(f"another because process is writing to {vp}; try again in a moment") from None
+                time.sleep(delay)
+                delay = min(delay * 2, 0.5)
+        yield
+    finally:
+        try:
+            if os.name == "nt":
+                import msvcrt
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+        except OSError:
+            pass
+        f.close()
+
+
 @contextmanager
 def open_vault(root: Path, read_only: bool = False):
     vp = vault_path(root)
     if not vp.is_dir():
         raise VaultNotFound(f"No decision vault at {vp}. Run `because init` in your repo first.")
-    _bootstrap(vp)
-    conn = relate.connect(str(vp), read_only=read_only)
-    try:
-        yield conn
-    finally:
-        conn.close()
+    if read_only:
+        if not (vp / ".relate" / "manifest.json").exists():
+            with _writer_lock(vp, float(os.environ.get("BECAUSE_LOCK_TIMEOUT", 15))):
+                _bootstrap(vp)
+        conn = relate.connect(str(vp), read_only=True)
+        try:
+            yield conn
+        finally:
+            conn.close()
+        return
+    with _writer_lock(vp, float(os.environ.get("BECAUSE_LOCK_TIMEOUT", 15))):
+        _bootstrap(vp)
+        conn = relate.connect(str(vp))
+        try:
+            yield conn
+        finally:
+            conn.close()
 
 
 def init(root: Path) -> Path:

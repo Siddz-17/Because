@@ -1,7 +1,9 @@
 ---
 type: Decision
 agent: ""
-author: Claude
+approval: approved
+approved_by: Karthik Mulugu
+author: Karthik Mulugu
 checks:
   - "present: limits: in k8s/*.yaml"
 choice: Every container declares requests and limits.
@@ -10,8 +12,8 @@ id: D-8addc
 kind: decision
 name: D-8addc Pods set CPU and memory limits
 rationale: One leaking pod used to starve its neighbours on the same node.
-recorded_at: 2026-12-06T20:56:10+00:00
-recorded_commit: "7317724"
+recorded_at: 2026-12-07T14:21:47+00:00
+recorded_commit: c6b3e3f
 severity: soft
 source: incident OPS-12
 state: active

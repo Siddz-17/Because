@@ -7,6 +7,13 @@ because. talks to agents three ways. Use as many as your agent supports.
 | **MCP server** (`because mcp`) | Tools the agent calls: `why`, `check_intent`, `search_decisions`, `record_decision`, `check_validity`, `confirm_decision`, `graph_query` | Any MCP client |
 | **Hooks** | Pre-edit: the first edit to a governed file is paused and its decisions are handed over. Post-edit: if the edit broke a decision, the agent is told at once | Claude Code |
 | **Instructions block** (`because export`) | A short, verified summary written into `AGENTS.md` / `CLAUDE.md` | Every agent that reads those files |
+| **Git pre-commit gate** (`because install-hooks`) | Refuses any commit that breaks a hard decision, whoever or whatever wrote it | Every agent and person |
+| **CI** (`because check --ci`) | The same gate on every pull request; cannot be skipped locally | Every agent and person |
+
+Decisions an agent records (through MCP, `because draft --record`, or a commit with an
+`Agent:` trailer) are **proposals**: they are shown to agents as "proposed, not yet approved" and
+cannot replace an existing decision until a person runs `because approve <id>`. Agents cannot
+confirm a drifted hard decision over MCP either. `because pending` lists what is waiting.
 
 Install first: `pip install git+https://github.com/Siddz-17/Because` (or `pip install -e .` in a clone), then `because init` in your repo.
 

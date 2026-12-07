@@ -14,11 +14,12 @@ import math
 import re
 from pathlib import Path
 
+import relate
 import yaml
 
 from . import anchors as anc
 from . import checks as chk
-from . import gitops, lang, safety
+from . import gitops, lang, paths, safety
 from .embed import embed
 from .vault import VAULT_DIR, open_vault, rows
 
@@ -43,7 +44,14 @@ def _scan_notes(root: Path) -> tuple[list[dict], set[str]]:
     for p in notes:
         rel = p.relative_to(vp).with_suffix("").as_posix()
         label = rel.split("/", 1)[0]
+        if p.is_symlink():
+            out.append(_finding("error", "unsafe-path", f"{rel}.md is a symlink; vault notes must be regular files"))
+            continue
         text = p.read_text(encoding="utf-8", errors="replace")
+        if re.search(r"^(<{7}|>{7})( |$)", text, re.M):
+            out.append(_finding("error", "merge-conflict", f"{rel}.md has unresolved git conflict markers; "
+                                "keep one side (or record a new decision that supersedes both) and remove the markers"))
+            continue
         m = re.match(r"^---\r?\n(.*?)\r?\n---", text, re.S)
         if not m:
             out.append(_finding("error", "note-unparseable", f"{rel}.md has no frontmatter block"))
@@ -60,6 +68,11 @@ def _scan_notes(root: Path) -> tuple[list[dict], set[str]]:
         if body_reasons:
             out.append(_finding("error", "suspicious-text", f"{rel}.md looks like it is trying to instruct an agent ({'; '.join(body_reasons)}); its text is withheld from agent context until a person fixes it",
                                 [fm.get("id", "")] if label == "Decision" else [fm.get("decision_id", "")]))
+        if label == "Path" and fm.get("path"):
+            try:
+                paths.resolve(root, str(fm["path"]))
+            except paths.UnsafePath as e:
+                out.append(_finding("error", "unsafe-path", f"{rel}.md anchors outside the repository: {e}"))
         missing = [f for f in REQUIRED.get(label, ()) if not fm.get(f)]
         if missing:
             out.append(_finding("error", "note-fields", f"{rel}.md is missing {', '.join(missing)}", [fm.get("id", "")] if label == "Decision" else []))
@@ -81,16 +94,66 @@ def _scan_notes(root: Path) -> tuple[list[dict], set[str]]:
 def doctor(root: Path) -> dict:
     root = Path(root)
     findings, _ = _scan_notes(root)
+    try:
+        active = _graph_findings(root, findings)
+    except relate.Error as e:  # the engine refused the vault: report it, don't crash
+        findings.append(_finding("error", "vault-unreadable", f"Relate could not open the vault: {e}"))
+        active = []
+    order = {"error": 0, "warning": 1, "info": 2}
+    findings.sort(key=lambda f: (order[f["level"]], f["code"]))
+    counts = {k: sum(f["level"] == k for f in findings) for k in order}
+    return {"healthy": counts["error"] == 0, "counts": counts, "decisions": len(active), "findings": findings}
+
+
+def _cycles(edges: dict) -> list[list[str]]:
+    """Strongly connected components with more than one node (or a self-loop): every dependency
+    loop, found once, in linear time and with no depth limit (Tarjan's algorithm, iterative)."""
+    index, low, on, stack, out, counter = {}, {}, set(), [], [], [0]
+    for start in list(edges):
+        if start in index:
+            continue
+        work = [(start, iter(edges.get(start, [])))]
+        index[start] = low[start] = counter[0]; counter[0] += 1
+        stack.append(start); on.add(start)
+        while work:
+            v, it = work[-1]
+            nxt = next(it, None)
+            if nxt is not None:
+                if nxt not in index:
+                    index[nxt] = low[nxt] = counter[0]; counter[0] += 1
+                    stack.append(nxt); on.add(nxt)
+                    work.append((nxt, iter(edges.get(nxt, []))))
+                elif nxt in on:
+                    low[v] = min(low[v], index[nxt])
+                continue
+            work.pop()
+            if work:
+                low[work[-1][0]] = min(low[work[-1][0]], low[v])
+            if low[v] == index[v]:
+                comp = []
+                while True:
+                    w = stack.pop(); on.discard(w); comp.append(w)
+                    if w == v:
+                        break
+                if len(comp) > 1 or v in edges.get(v, []):
+                    out.append(sorted(comp))
+    return out
+
+
+def _graph_findings(root: Path, findings: list) -> list:
     with open_vault(root, read_only=True) as conn:
         for r in rows(conn, "MATCH (d:Decision) WITH d.id AS id, count(*) AS n WHERE n > 1 RETURN id, n"):
             findings.append(_finding("error", "duplicate-id", f"{r['n']} notes share id {r['id']}", [r["id"]]))
-        seen = set()
-        for r in rows(conn, """MATCH p = (d:Decision)-[:DEPENDS_ON*1..20]->(d)
-                               RETURN [n IN nodes(p) | n.id] AS cycle"""):
-            key = frozenset(r["cycle"])
-            if key not in seen:
-                seen.add(key)
-                findings.append(_finding("error", "dependency-cycle", "decisions depend on each other in a loop: " + " → ".join(r["cycle"]), r["cycle"]))
+        edges: dict = {}
+        for r in rows(conn, "MATCH (a:Decision)-[:DEPENDS_ON]->(b:Decision) RETURN a.id AS a, b.id AS b"):
+            edges.setdefault(r["a"], []).append(r["b"])
+        for cycle in _cycles(edges):
+            findings.append(_finding("error", "dependency-cycle", "decisions depend on each other in a loop: " + " → ".join(cycle + [cycle[0]]), cycle))
+        for r in rows(conn, """MATCH (n:Decision)-[:SUPERSEDES]->(o:Decision)
+                               WITH o, collect(n.id) AS by WHERE size(by) > 1
+                               RETURN o.id AS o, by"""):
+            findings.append(_finding("error", "superseded-twice", f"{r['o']} was superseded by {', '.join(sorted(r['by']))} "
+                                     "(probably on two branches); keep one and supersede or retire the other", [r["o"], *r["by"]]))
         for r in rows(conn, """MATCH (d:Decision {state: 'active'})-[:DEPENDS_ON]->(o:Decision)
                                WHERE o.state <> 'active' RETURN d.id AS d, o.id AS o, o.state AS s"""):
             findings.append(_finding("warning", "depends-on-inactive", f"{r['d']} still depends on {r['o']}, which is {r['s']}; point it at the replacement", [r["d"], r["o"]]))
@@ -100,35 +163,14 @@ def doctor(root: Path) -> dict:
         active = rows(conn, """MATCH (d:Decision {state: 'active'}) OPTIONAL MATCH (d)-[:ANCHORED_TO]->(p:Path)
                                RETURN d.id AS id, d.title AS title, d.choice AS choice, d.rationale AS why,
                                       d.severity AS severity, d.checks AS checks, count(p) AS anchors""")
-    # contradicting checks: the same pattern required by one decision and banned by another
-    claims = {}
-    for d in active:
-        for c in d["checks"] or []:
-            m = re.match(r"^\s*(absent|present)\s*:\s*(.+?)\s+in\s+(\S+)\s*$", c)
-            if m:
-                claims.setdefault(m.group(2), []).append((m.group(1), d["id"], m.group(3)))
-    for pattern, cs in claims.items():
-        kinds = {k for k, _, _ in cs}
-        if kinds == {"absent", "present"}:
-            ids = sorted({i for _, i, _ in cs})
-            findings.append(_finding("error", "contradicting-checks", f"/{pattern}/ is required by one decision and banned by another: {', '.join(ids)}", ids))
-    # likely duplicates: very similar active decisions
-    vecs = {d["id"]: embed(f"{d['title']}. {d['choice']}. {d['why']}") for d in active}
-    ids = list(vecs)
-    for i, a in enumerate(ids):
-        for b in ids[i + 1:]:
-            s = sum(x * y for x, y in zip(vecs[a], vecs[b]))
-            if s >= 0.62:
-                findings.append(_finding("warning", "possible-duplicate", f"{a} and {b} read alike (similarity {s:.2f}); merge or supersede one", [a, b]))
+    findings.extend(contradictions(active))
+    findings.extend(_duplicates(active))
     for d in active:
         if not d["anchors"] and not d["checks"]:
             findings.append(_finding("warning", "unverifiable", f"{d['id']} has no anchors and no checks, so nothing can tell when it stops being true", [d["id"]]))
         elif d["severity"] == "hard" and not d["checks"]:
             findings.append(_finding("info", "hard-without-checks", f"{d['id']} is hard but has no checks; only drift protects it", [d["id"]]))
-    order = {"error": 0, "warning": 1, "info": 2}
-    findings.sort(key=lambda f: (order[f["level"]], f["code"]))
-    counts = {k: sum(f["level"] == k for f in findings) for k in order}
-    return {"healthy": counts["error"] == 0, "counts": counts, "decisions": len(active), "findings": findings}
+    return active
 
 
 # --------------------------------------------------------------------------- impact
@@ -249,3 +291,104 @@ def apply_migrations(root: Path, moves: list[dict]) -> list[dict]:
 
 
 _ = (math, lang)  # kept importable for callers that extend doctor
+
+
+# --------------------------------------------------------------------------- upgrade
+def upgrade(root: Path, apply: bool = False) -> list[dict]:
+    """After a because. upgrade changes how code is fingerprinted, re-record the hashes of anchors
+    whose code did NOT change (the old scheme still matches). Real drift is left alone."""
+    root = Path(root)
+    out = []
+    with open_vault(root, read_only=not apply) as conn:
+        for a in rows(conn, """MATCH (d:Decision {state: 'active'})-[a:ANCHORED_TO]->(p:Path)
+                               RETURN d.id AS id, p.path AS path, a.symbol AS symbol, a.hash AS hash"""):
+            if not a["hash"]:
+                continue
+            anchor = anc.Anchor(a["path"], a["symbol"] or "")
+            kind, h = anc.fingerprint(root, anchor)
+            if kind in ("file", "symbol") and h != a["hash"] and a["hash"] in anc.legacy_fingerprints(root, anchor):
+                out.append({"id": a["id"], "anchor": str(anchor)})
+                if apply:
+                    conn.execute("""MATCH (d:Decision {id: $id})-[x:ANCHORED_TO]->(p:Path {path: $path})
+                                    WHERE x.symbol = $symbol SET x.hash = $h""",
+                                 {"id": a["id"], "path": a["path"], "symbol": a["symbol"] or "", "h": h})
+    return out
+
+
+# --------------------------------------------------------------------------- contradictions
+_OPPOSITE = {"absent": "present", "present": "absent", "calls": "never-calls", "never-calls": "calls"}
+
+
+def _claims(checks: list[str]):
+    """(family, subject, polarity-or-value) for checks that can contradict each other."""
+    for c in checks or []:
+        m = re.match(r"^\s*(absent|present)\s*:\s*(.+?)\s+in\s+(\S+)\s*$", c)
+        if m:
+            yield ("text", m.group(2)), m.group(1), c
+            continue
+        m = re.match(r"^\s*(calls|never-calls)\s*:\s*(\S+)\s+in\s+(\S+)\s*$", c)
+        if m:
+            yield ("call", m.group(2)), m.group(1), c
+            continue
+        m = re.match(r"^\s*value\s*:\s*([\w.]+)\s*==\s*(.+?)\s+in\s+(\S+)\s*$", c)
+        if m:
+            yield ("value", m.group(1) + "@" + m.group(3)), "==" + m.group(2).replace(" ", ""), c
+            continue
+        m = re.match(r"^\s*config\s*:\s*(\S+)\s+(exists|absent)\s+in\s+(\S+)\s*$", c)
+        if m:
+            yield ("config", m.group(1) + "@" + m.group(3)), m.group(2), c
+
+
+def contradictions(decisions: list[dict], new: dict | None = None) -> list[dict]:
+    """Rules that cannot both hold: the same pattern required and banned, the same call required
+    and forbidden, the same constant pinned to two values, the same key required and banned.
+    With `new`, only contradictions involving that (not yet recorded) decision are reported."""
+    claims: dict = {}
+    for d in decisions + ([new] if new else []):
+        for key, pol, c in _claims(d.get("checks") or []):
+            claims.setdefault(key, []).append((pol, d["id"], c))
+    out = []
+    for (family, subject), cs in claims.items():
+        pols = {p for p, _, _ in cs}
+        clash = (family in ("text", "call", "config") and any(_OPPOSITE.get(p) in pols for p in pols)) or \
+                (family == "value" and len(pols) > 1)
+        if not clash:
+            continue
+        ids = sorted({i for _, i, _ in cs})
+        if new and new["id"] not in ids:
+            continue
+        what = {"text": f"/{subject}/ is required by one decision and banned by another",
+                "call": f"calling {subject} is required by one decision and forbidden by another",
+                "value": f"{subject.split('@')[0]} is pinned to different values",
+                "config": f"{subject.split('@')[0]} is required by one decision and banned by another"}[family]
+        out.append(_finding("error", "contradicting-checks", f"{what}: {', '.join(ids)}", ids))
+    return out
+
+
+def _duplicates(active: list[dict], threshold: float = 0.62) -> list[dict]:
+    """Near-duplicate decisions via the vector index: each decision asks for its nearest
+    neighbours instead of being compared with every other one."""
+    if len(active) < 2:
+        return []
+    import relate
+    vecs = {d["id"]: embed(f"{d['title']}. {d['choice']}. {d['why']}") for d in active}
+    dim = len(next(iter(vecs.values())))
+    mem = relate.connect(":memory:")
+    out, seen = [], set()
+    try:
+        mem.execute(f"CREATE VECTOR INDEX dv IF NOT EXISTS FOR (x:D) ON (x.v) OPTIONS {{indexConfig: {{`vector.dimensions`: {dim}}}}}")
+        mem.execute(f"UNWIND $ds AS d CREATE (x:D {{id: d.id}}) SET x.v = vector(d.v, {dim}, FLOAT32)",
+                    {"ds": [{"id": i, "v": v} for i, v in vecs.items()]})
+        for i, v in vecs.items():
+            for r in mem.execute("""MATCH (x:D) SEARCH x IN (VECTOR INDEX dv FOR $q LIMIT 4) SCORE AS score
+                                    RETURN x.id AS id, score""", {"q": v}).fetchall():
+                r = dict(r)
+                j, s = r["id"], 2 * float(r["score"]) - 1
+                pair = tuple(sorted((i, j)))
+                if j != i and s >= threshold and pair not in seen:
+                    seen.add(pair)
+                    out.append(_finding("warning", "possible-duplicate",
+                                        f"{pair[0]} and {pair[1]} read alike (similarity {s:.2f}); merge or supersede one", list(pair)))
+    finally:
+        mem.close()
+    return out

@@ -1,7 +1,7 @@
 ---
 type: Decision
 agent: ""
-author: Claude
+author: Karthik Mulugu
 checks:
   - "present: follow the existing code in because/context.py"
   - "present: follow the code in because/export.py"
@@ -25,11 +25,11 @@ ABOUT:
   - "[[Topic/validity]]"
 ANCHORED_TO:
   - anchor_kind: symbol
-    hash: 5481a0a8f737b549
+    hash: bc7ae43fedb83ac2
     symbol: GUIDANCE
     target: "[[Path/because/context.py]]"
   - anchor_kind: symbol
-    hash: ef508f1ac779606d
+    hash: a2fcb22803ebb685
     symbol: render
     target: "[[Path/because/export.py]]"
 REJECTED:

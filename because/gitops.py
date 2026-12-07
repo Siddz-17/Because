@@ -71,3 +71,36 @@ def renames(root: Path) -> dict[str, str]:
                     mapping[k] = new
             mapping[old] = new
     return mapping
+
+
+def diff_excerpt(root: Path, commit: str, path: str, max_lines: int = 8,
+                 lines: tuple[int, int] | None = None) -> list[str]:
+    """The changed lines in `path` since `commit` (working tree included), for drift evidence.
+    With `lines` (the symbol's current line range), only hunks touching that range are shown."""
+    if not commit:
+        return []
+    import re
+    out = _git(root, "diff", "-U0", "--no-color", commit, "--", path)
+    keep, picked = lines is None, []
+    for ln in out.splitlines():
+        if ln.startswith("@@"):
+            if lines is not None:
+                m = re.match(r"@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", ln)
+                if m:
+                    start = int(m.group(1)); count = int(m.group(2) or 1)
+                    end = start + max(count, 1) - 1
+                    keep = not (end < lines[0] or start > lines[1])
+            continue
+        if keep and ln[:1] in "+-" and not ln.startswith(("+++", "---")) and ln[1:].strip():
+            picked.append(ln[:140])
+    return picked[:max_lines] + ([f"... {len(picked) - max_lines} more changed lines"] if len(picked) > max_lines else [])
+
+
+def commits_mentioning(root: Path, commit: str, path: str, token: str, since_time: str = "") -> list[str]:
+    """Commits since `commit` that touched `path` and name `token` (a decision id) in their message:
+    the change was made on purpose, with the decision in view."""
+    rng = [f"{commit}..HEAD"] if commit else ([f"--since={since_time}"] if since_time else [])
+    if not rng:
+        return []
+    out = _git(root, "log", "--format=%h %an: %s", "--grep", token, "-F", *rng, "--", path)
+    return [ln for ln in out.splitlines() if ln]

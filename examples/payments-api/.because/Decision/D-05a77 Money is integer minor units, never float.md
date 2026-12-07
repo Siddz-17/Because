@@ -1,7 +1,9 @@
 ---
 type: Decision
 agent: ""
-author: Claude
+approval: approved
+approved_by: Karthik Mulugu
+author: Karthik Mulugu
 checks:
   - "absent: \\bfloat\\b in src/common/money.py"
   - "absent: float\\( in src/**/*.py"
@@ -12,8 +14,8 @@ id: D-05a77
 kind: constraint
 name: D-05a77 Money is integer minor units, never float
 rationale: Binary floats cannot represent 0.10 exactly; a ledger must sum to the cent.
-recorded_at: 2026-12-06T20:56:09+00:00
-recorded_commit: "7317724"
+recorded_at: 2026-12-07T14:21:46+00:00
+recorded_commit: c6b3e3f
 severity: hard
 source: design review 2026-03
 state: active
@@ -23,7 +25,7 @@ ABOUT:
   - "[[Topic/money]]"
 ANCHORED_TO:
   - anchor_kind: symbol
-    hash: 75158e375f46c374
+    hash: cffe0e8dbb15a4e2
     symbol: Money
     target: "[[Path/src/common/money.py]]"
   - anchor_kind: file

@@ -35,6 +35,7 @@ textarea{resize:vertical}.mute{color:var(--mute)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 </style>
 <script src="vendor/js-yaml.min.js"></script>
+<script src="rules.js"></script>
 </head>
 <body>
 
@@ -137,6 +138,12 @@ nav.top .glass{display:flex;align-items:center;justify-content:space-between;gap
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 12px}.filters input{flex:1 1 260px;min-height:38px}
 .filters .chips .btn[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.health{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 12px;font-size:14px;color:var(--mute)}.health b{color:var(--ink)}
+.health .bad{color:var(--bad)}
+.onboard{display:flex;gap:16px;align-items:center;justify-content:space-between;margin:0 auto 16px;max-width:1104px;padding:12px 18px;font-size:15px}
+.onboard[hidden]{display:none!important}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:6px 0}.cmp div{padding:8px 10px;border:1px solid var(--line);border-radius:10px;font-size:14px}
+.cmp .was{opacity:.75}.chip2{display:inline-block;font-size:12px;padding:1px 8px;border:1px solid var(--line);border-radius:99px;margin-left:6px;color:var(--mute)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.chips .btn{min-height:38px;font-size:14px;padding:0 14px}
 .verdict{padding:16px;border-radius:14px;border:1px solid var(--line);background:var(--field);margin-bottom:12px}
 .verdict b{font:700 20px "Familjen Grotesk",sans-serif;display:block;margin-bottom:4px}
@@ -150,6 +157,10 @@ pre.out{margin:0;padding:14px;border-radius:14px;background:var(--field);border:
 @media(max-width:900px){.gwrap,.why,.two{grid-template-columns:minmax(0,1fr)}.files{max-height:220px}}
 @media(max-width:560px){.form .row2{grid-template-columns:minmax(0,1fr)}}
 </style>
+<div class="onboard glass" id="onboard" hidden role="note">
+  <p><b>New here?</b> Three things to try: pick a demo, press <b>Simulate a bad commit</b> to watch decisions break, then ask the <b>Intent</b> tab about an idea before you build it.</p>
+  <button class="btn" id="onboardClose" type="button">Got it</button>
+</div>
 <section class="wrap" id="app" aria-label="because. app">
  <div class="app glass">
   <div class="tabs" id="tabs" role="tablist">
@@ -163,6 +174,7 @@ pre.out{margin:0;padding:14px;border-radius:14px;background:var(--field);border:
 
   <div class="panel" role="tabpanel" id="p-check">
     <div class="bar"><p id="sum">Loading…</p><div class="chips"><button class="btn" id="breakBtn" type="button" hidden>Simulate a bad commit</button><button class="btn" id="recheck" type="button">Re-check</button></div></div>
+    <div class="health" id="health" hidden></div>
     <div class="filters" id="filters" hidden>
       <label class="sr" for="dfind">Search decisions</label>
       <input id="dfind" type="search" placeholder="Search decisions, files, rejected options" autocomplete="off">
@@ -173,7 +185,8 @@ pre.out{margin:0;padding:14px;border-radius:14px;background:var(--field);border:
   </div>
 
   <div class="panel" role="tabpanel" id="p-graph" hidden>
-    <div class="bar"><p>Decisions coloured by live status. Arrows point to what a decision builds on; dotted lines lead to what it replaced. Select a decision for details.</p></div>
+    <div class="bar"><p>Decisions coloured by live status. Arrows point to what a decision builds on; dotted lines lead to what it replaced. Select a decision for details.</p>
+      <div class="chips"><button class="btn" id="exportJson" type="button">Download graph (JSON)</button><button class="btn" id="exportSvg" type="button">Download picture (SVG)</button></div></div>
     <div class="gwrap"><div class="fig"><svg id="graph" role="img" aria-label="Decision graph"></svg></div><div id="gDetail"><p class="mute">Select a decision in the graph.</p></div></div>
   </div>
 

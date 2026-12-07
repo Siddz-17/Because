@@ -1,10 +1,12 @@
 ---
 type: Decision
 agent: ""
-author: Claude
+approval: approved
+approved_by: Karthik Mulugu
+author: Karthik Mulugu
 checks:
-  - "present: branches: \\[main\\] in .github/workflows/deploy.yml"
-  - "present: id-token: write in .github/workflows/deploy.yml"
+  - "config: on.push.branches == [main] in .github/workflows/deploy.yml"
+  - "config: permissions.id-token == write in .github/workflows/deploy.yml"
   - "absent: AWS_SECRET_ACCESS_KEY in .github/**/*.yml"
 choice: The deploy workflow triggers on main only and assumes an AWS role through OIDC; no AWS keys exist anywhere.
 context: ""
@@ -12,8 +14,8 @@ id: D-8e835
 kind: constraint
 name: D-8e835 Deploys run only from main, through GitHub Actions with OIDC
 rationale: Short-lived credentials cannot leak from CI settings, and deploys are tied to reviewed commits.
-recorded_at: 2026-12-06T20:56:10+00:00
-recorded_commit: "7317724"
+recorded_at: 2026-12-07T14:21:47+00:00
+recorded_commit: c6b3e3f
 severity: hard
 source: RFC-11
 state: active
@@ -36,7 +38,7 @@ REJECTED:
   - "[[Alternative/D-8e835 alt1 long-lived AWS access keys stored as CI secrets]]"
   - "[[Alternative/D-8e835 alt2 keep the Jenkins server]]"
 SUPERSEDES:
-  - at: 2026-12-06T20:56:10+00:00
+  - at: 2026-12-07T14:21:47+00:00
     reason: Jenkins needed a maintainer we no longer had; OIDC removes stored keys
     target: "[[Decision/D-f763e Deploy from the self-hosted Jenkins server]]"
 ---

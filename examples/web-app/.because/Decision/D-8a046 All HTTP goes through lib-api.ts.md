@@ -1,9 +1,11 @@
 ---
 type: Decision
 agent: ""
-author: Claude
+approval: approved
+approved_by: Karthik Mulugu
+author: Karthik Mulugu
 checks:
-  - "absent: fetch\\( in src/components/**/*"
+  - "never-calls: fetch in src/components/**/*.tsx"
   - "present: AbortController in src/lib/api.ts"
 choice: Components and stores call api(); nothing else calls fetch().
 context: ""
@@ -11,8 +13,8 @@ id: D-8a046
 kind: constraint
 name: D-8a046 All HTTP goes through lib-api.ts
 rationale: Auth header, an 8s timeout and error shape live in one place instead of being copied into every call.
-recorded_at: 2026-12-06T20:56:10+00:00
-recorded_commit: "7317724"
+recorded_at: 2026-12-07T14:21:47+00:00
+recorded_commit: c6b3e3f
 severity: hard
 source: "PR #18"
 state: active

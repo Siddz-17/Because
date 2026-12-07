@@ -1,25 +1,110 @@
 name: ci
 on: [pull_request, push]
+
+permissions:
+  contents: read
+
 jobs:
-  test:
+  lint:
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install ruff
+      - run: ruff check because bench tests scripts
+
+  test:
+    name: test (py${{ matrix.python }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python: ["3.10", "3.11", "3.12", "3.13"]
+        include:
+          - { os: windows-latest, python: "3.12" }
+          - { os: macos-latest, python: "3.12" }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
       - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
+        with: { python-version: "${{ matrix.python }}" }
       - run: pip install -e . pytest
-      - run: pytest -q
+      - run: git config --global user.email ci@example.com && git config --global user.name CI
+      - run: pytest -q --ignore=tests/test_site.py
       - name: Because checks its own decisions
         run: because check --ci
-      - name: Example vaults are healthy (Python, TypeScript, infrastructure)
+      - name: Example vaults are healthy
+        shell: bash
         run: |
-          because --root examples/payments-api check --ci
-          because --root examples/web-app check --ci
-          because --root examples/infra check --ci
-      - name: Benchmark (fails on any missed violation or false alarm)
+          for r in examples/payments-api examples/web-app examples/infra; do
+            because --root "$r" check --ci
+            because --root "$r" doctor --ci
+          done
+
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -e . pytest playwright && python -m playwright install --with-deps chromium
+      - run: pytest -q tests/test_site.py
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -e . pytest pip-audit
+      - name: Known vulnerabilities in dependencies
+        run: pip-audit --skip-editable
+      - name: Security regression tests (path traversal, symlinks, ReDoS, prompt injection)
+        run: pytest -q tests/test_security.py
+      - name: Every committed vault passes doctor (no unsafe paths or injected text)
+        run: |
+          because doctor --ci
+          for r in examples/payments-api examples/web-app examples/infra; do because --root "$r" doctor --ci; done
+
+  benchmark:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -e .
+      - name: Checker benchmark (fails on any missed violation, missed drift or false alarm)
         run: python bench/run.py --ci
-      - name: Lint
+      - name: Regenerate results and scale numbers for this commit
         run: |
-          pip install ruff
-          ruff check because bench tests scripts
+          python bench/run.py
+          python bench/scale.py 100 1000
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-results
+          path: |
+            bench/results.json
+            bench/RESULTS.md
+            bench/SCALE.md
+
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install build
+      - run: python -m build
+      - name: Install the wheel in a clean environment and use it
+        run: |
+          python -m venv /tmp/clean
+          /tmp/clean/bin/pip install dist/*.whl
+          cd examples/payments-api
+          /tmp/clean/bin/because check --ci
+          /tmp/clean/bin/because doctor --ci
+          /tmp/clean/bin/because why src/payments/retry.py
+          /tmp/clean/bin/because report -o /tmp/report.html
+      - uses: actions/upload-artifact@v4
+        with: { name: dist, path: dist/ }

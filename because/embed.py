@@ -79,7 +79,21 @@ def _hash_embed(text: str) -> list[float]:
 _model = None
 
 
+_CACHE: dict = {}
+
+
 def embed(text: str) -> list[float]:
+    """Cached: the same decision text is embedded once per process (MCP servers live long)."""
+    key = (os.environ.get("BECAUSE_EMBEDDER", ""), text)
+    v = _CACHE.get(key)
+    if v is None:
+        if len(_CACHE) > 50000:
+            _CACHE.clear()
+        v = _CACHE[key] = _embed(text)
+    return v
+
+
+def _embed(text: str) -> list[float]:
     global _model, DIM
     if os.environ.get("BECAUSE_EMBEDDER") == "fastembed":
         try:

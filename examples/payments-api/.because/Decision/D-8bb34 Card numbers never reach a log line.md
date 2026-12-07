@@ -1,7 +1,9 @@
 ---
 type: Decision
 agent: ""
-author: Claude
+approval: approved
+approved_by: Karthik Mulugu
+author: Karthik Mulugu
 checks:
   - "present: _REDACT in src/common/log.py"
   - "absent: log\\(.*card_number in src/**/*.py"
@@ -11,8 +13,8 @@ id: D-8bb34
 kind: constraint
 name: D-8bb34 Card numbers never reach a log line
 rationale: "PCI DSS scope: a PAN in logs puts the whole log pipeline in audit scope."
-recorded_at: 2026-12-06T20:56:10+00:00
-recorded_commit: "7317724"
+recorded_at: 2026-12-07T14:21:47+00:00
+recorded_commit: c6b3e3f
 severity: hard
 source: security review SEC-12
 state: active
@@ -22,7 +24,7 @@ ABOUT:
   - "[[Topic/security]]"
 ANCHORED_TO:
   - anchor_kind: symbol
-    hash: 0e4c5e1409d1a872
+    hash: dd5697d1f10b5238
     symbol: get_logger
     target: "[[Path/src/common/log.py]]"
 DEPENDS_ON:

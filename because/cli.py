@@ -17,6 +17,11 @@
   because impact <id>                  what depends on a decision, and which files that touches
   because history <id>                 supersession chain, reviews and edits of a decision
   because migrate [--apply]            re-anchor decisions whose code was moved or renamed
+  because install-hooks                git pre-commit gate for every agent and person
+  because draft --from-pr F --from-diff BASE [--record]   draft decisions from a PR or diff
+  because approve <id>                 accept a decision an agent proposed
+  because pending                      list agent proposals waiting for approval
+  because upgrade [--apply]            refresh fingerprints after upgrading because. (code unchanged)
   because query "<cypher>"             read-only Cypher over the vault
   because mcp                          run the MCP server (stdio)
   because hook                         Claude Code PreToolUse hook (reads JSON on stdin)
@@ -25,10 +30,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
-from . import capture, context, export, integrity, model, report
+from . import capture, context, export, gitops, integrity, model, report
 from .vault import VaultNotFound, find_root, init, open_vault, rows
 
 _ICON = {"VALID": "ok ", "DRIFTED": "~  ", "AT_RISK": "!  ", "ORPHANED": "?  ", "VIOLATED": "X  "}
@@ -49,7 +55,10 @@ def _record_args(p):
     p.add_argument("--kind", default="decision", choices=model.KINDS)
     p.add_argument("--severity", default="soft", choices=model.SEVERITIES)
     p.add_argument("--anchor", action="append", default=[], help="path or path#symbol (repeatable)")
-    p.add_argument("--check", action="append", default=[], help="e.g. 'absent: print\\( in src/**/*.py'")
+    p.add_argument("--check", action="append", default=[], help="a rule, repeatable. Text: 'absent: <regex> in <glob>', 'present: ...', 'exists: <path>', "
+                   "'missing: <path>'. Code: 'never-calls: fetch in src/**/*.tsx', 'calls: <name> in <glob>', "
+                   "'arg: client.charge(idempotency_key != None) in src/**/*.py', 'value: TTL == 86400 in src/x.py'. "
+                   "Config: 'config: on.push.branches == [main] in .github/workflows/deploy.yml'. See docs/CHECKS.md.")
     p.add_argument("--reject", action="append", default=[],
                    help="'option -- reason' (repeatable)")
     p.add_argument("--topic", action="append", default=[])
@@ -99,6 +108,17 @@ def main(argv=None) -> int:
     p = sub.add_parser("impact"); p.add_argument("id")
     p = sub.add_parser("history"); p.add_argument("id")
     p = sub.add_parser("migrate"); p.add_argument("--apply", action="store_true")
+    p = sub.add_parser("approve", help="accept a decision an agent proposed (needs a person at the terminal)")
+    p.add_argument("id"); p.add_argument("--yes", action="store_true", help="skip the prompt (CI with BECAUSE_APPROVER set)")
+    p = sub.add_parser("install-hooks", help="git pre-commit hook: refuse commits that break a hard decision")
+    p.add_argument("--force", action="store_true")
+    p = sub.add_parser("draft", help="draft decisions from a PR description and/or a diff")
+    p.add_argument("--from-pr", metavar="FILE", help="PR description file, or - for stdin")
+    p.add_argument("--from-diff", metavar="BASE", help="git ref to diff against, e.g. origin/main")
+    p.add_argument("--record", action="store_true", help="store the drafts as proposals awaiting approval")
+    sub.add_parser("pending", help="list decisions proposed by agents and waiting for approval")
+    p = sub.add_parser("upgrade", help="re-record fingerprints after a because. upgrade (unchanged code only)")
+    p.add_argument("--apply", action="store_true")
     sub.add_parser("mcp")
     sub.add_parser("hook")
     a = ap.parse_args(argv)
@@ -107,6 +127,8 @@ def main(argv=None) -> int:
         from . import hook
         return hook.main()
     if a.cmd == "mcp":
+        if a.root:  # the server resolves the repo per call; pin it to the one asked for
+            os.environ["BECAUSE_ROOT"] = str(Path(a.root).resolve())
         from . import mcp_server
         mcp_server.serve()
         return 0
@@ -122,6 +144,8 @@ def main(argv=None) -> int:
             if _print(res, a.json):
                 extra = f" (supersedes {res['supersedes']})" if res["supersedes"] else ""
                 print(f"Recorded {res['id']}: {res['name']}{extra}")
+                if res.get("note"):
+                    print(res["note"])
         elif a.cmd == "why":
             res = context.for_paths(root, a.paths, a.budget)
             if _print(res, a.json):
@@ -152,14 +176,18 @@ def main(argv=None) -> int:
         elif a.cmd == "check":
             with open_vault(root, read_only=True) as conn:
                 judged = model.validity(root, conn)
-            bad_hard = [d for d in judged if d["severity"] == "hard"
+            bad_hard = [d for d in judged if d["severity"] == "hard" and d.get("approval") != "pending"
                         and d["status"] in (model.VIOLATED, model.ORPHANED)]
-            if _print([{k: d[k] for k in ("id", "title", "severity", "status", "reasons")}
+            if _print([{k: d.get(k) for k in ("id", "title", "severity", "status", "reasons", "evidence")}
                        for d in judged], a.json):
                 for d in judged:
-                    print(f"{_ICON[d['status']]}{d['id']} {d['status']:<9} {d['severity']:<4} {d['title']}")
+                    tag = "  (proposed, not yet approved)" if d.get("approval") == "pending" else ""
+                    print(f"{_ICON[d['status']]}{d['id']} {d['status']:<9} {d['severity']:<4} {d['title']}{tag}")
                     for r in d["reasons"]:
                         print(f"       {r}")
+                    for e in d.get("evidence") or []:
+                        for ln in e.get("diff", [])[:6]:
+                            print(f"         {ln}")
                 ok = sum(d["status"] == "VALID" for d in judged)
                 print(f"\n{ok}/{len(judged)} decisions verified against the code.")
             if a.ci and bad_hard:
@@ -243,6 +271,85 @@ def main(argv=None) -> int:
                     print(f"{m['id']}: {m['from']} -> {m['to'] or '?'} ({m['how']})")
                 if any(m["to"] for m in moves):
                     print("\nRun `because migrate --apply` to re-anchor these.")
+        elif a.cmd == "approve":
+            approver = os.environ.get("BECAUSE_APPROVER") or gitops.user(root)
+            if any(os.environ.get(v) for v in ("CLAUDECODE", "CURSOR_AGENT", "CODEX_SANDBOX", "BECAUSE_AGENT")) \
+                    and not os.environ.get("BECAUSE_APPROVER"):
+                print("because: approve must be run by a person, not from inside a coding agent.", file=sys.stderr)
+                return 2
+            if not a.yes:
+                if not sys.stdin.isatty():
+                    print("because: approve needs a terminal (or --yes with BECAUSE_APPROVER set).", file=sys.stderr)
+                    return 2
+                if input(f"Type {a.id} to approve it as {approver}: ").strip() != a.id:
+                    print("Not approved.")
+                    return 1
+            elif not os.environ.get("BECAUSE_APPROVER"):
+                print("because: --yes requires BECAUSE_APPROVER to name who approves.", file=sys.stderr)
+                return 2
+            res = model.approve(root, a.id, approver)
+            if _print(res, a.json):
+                print(f"Approved {a.id} as {approver}" + (f"; {res['superseded']} is now superseded." if res["superseded"] else "."))
+        elif a.cmd == "install-hooks":
+            git_dir = gitops._git(root, "rev-parse", "--git-path", "hooks")
+            if not git_dir:
+                print("because: not a git repository.", file=sys.stderr)
+                return 2
+            hook_path = (root / git_dir) if not Path(git_dir).is_absolute() else Path(git_dir)
+            hook_path.mkdir(parents=True, exist_ok=True)
+            target = hook_path / "pre-commit"
+            if target.exists() and "because check" not in target.read_text(errors="replace") and not a.force:
+                print(f"because: {target} already exists; add `because check --ci` to it, or rerun with --force.",
+                      file=sys.stderr)
+                return 2
+            target.write_text("#!/bin/sh\n# Installed by `because install-hooks`: block commits that break a hard decision.\n"
+                              "# Agents and people go through the same gate. Skip once with: git commit --no-verify\n"
+                              "exec because check --ci\n")
+            target.chmod(0o755)
+            print(f"Installed {target}. Commits that break a hard decision now stop with the reason.")
+        elif a.cmd == "draft":
+            from . import draft
+            drafts = []
+            if a.from_pr:
+                text = sys.stdin.read() if a.from_pr == "-" else Path(a.from_pr).read_text(encoding="utf-8")
+                drafts += draft.from_text(text, source="pull request")
+            if a.from_diff:
+                drafts += draft.from_diff(root, a.from_diff)
+            recorded = []
+            if a.record:
+                for dr in drafts:
+                    nd = model.NewDecision(**{k: dr[k] for k in ("title", "choice", "rationale", "rejected", "kind",
+                                                                 "severity", "anchors", "checks", "source")},
+                                           agent="because-draft")
+                    try:
+                        recorded.append(model.record(root, nd)["id"])
+                    except ValueError as e:
+                        print(f"skipped {dr['title']!r}: {e}", file=sys.stderr)
+            if _print({"drafts": drafts, "recorded": recorded}, a.json):
+                for dr in drafts:
+                    print(f"- {dr['title']}  [{dr['confidence']} confidence]\n    why: {dr['rationale']}")
+                    for r in dr["rejected"]:
+                        print(f"    rejected: {r['text']} -- {r['reason']}")
+                    for c in dr["checks"]:
+                        print(f"    check: {c}")
+                if not drafts:
+                    print("No decisions found. A PR description needs a Decision and a Why section.")
+                if recorded:
+                    print(f"Recorded {len(recorded)} proposal(s): {', '.join(recorded)}. Review with `because pending`.")
+        elif a.cmd == "pending":
+            with open_vault(root, read_only=True) as conn:
+                ds = [d for d in model.load(conn) if d["approval"] == "pending"]
+            if _print(ds, a.json):
+                for d in ds:
+                    print(f"{d['id']} {d['title']}  (proposed by {d['agent'] or 'agent'}"
+                          + (f", would supersede {d['proposed_supersedes']}" if d["proposed_supersedes"] else "") + ")")
+                print(f"{len(ds)} proposal(s) waiting. Approve with `because approve <id>`.")
+        elif a.cmd == "upgrade":
+            res = integrity.upgrade(root, apply=a.apply)
+            if _print(res, a.json):
+                for r in res:
+                    print(f"{'re-recorded' if a.apply else 'would re-record'} {r['id']} {r['anchor']} (code unchanged)")
+                print(f"{len(res)} anchor(s) on an older fingerprint scheme." + ("" if a.apply or not res else " Run `because upgrade --apply`."))
         elif a.cmd == "list":
             with open_vault(root, read_only=True) as conn:
                 ds = model.load(conn, include_inactive=True)

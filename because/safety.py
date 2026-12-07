@@ -39,11 +39,46 @@ def hidden_characters(text: str) -> list[str]:
     return sorted(set(found))
 
 
+# Look-alike letters people use to slip past keyword filters (Cyrillic, Greek, fullwidth...).
+_CONFUSABLE = str.maketrans({"а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "і": "i",
+                             "ѕ": "s", "ј": "j", "ԁ": "d", "ɡ": "g", "Α": "A", "Β": "B", "Ε": "E", "Ι": "I",
+                             "Ο": "O", "Ρ": "P", "Τ": "T", "Χ": "X", "ο": "o", "ν": "v", "ı": "i", "І": "I", "О": "O", "А": "A", "Е": "E",
+                             "С": "C", "Р": "P", "Х": "X", "Т": "T", "Н": "H", "К": "K", "М": "M", "В": "B"})
+
+
+def _normalised(text: str) -> str:
+    """What a model effectively reads: compatibility forms folded, look-alikes mapped, invisible
+    characters removed, and spaced-out letters (i g n o r e) joined."""
+    t = unicodedata.normalize("NFKC", text).translate(_CONFUSABLE)
+    t = "".join(ch for ch in t if unicodedata.category(ch) not in _INVISIBLE)
+    return re.sub(r"\b(?:\w[ ._-]){4,}\w\b", lambda m: re.sub(r"[ ._-]", "", m.group(0)), t)
+
+
+def _decoded_blobs(text: str) -> list[str]:
+    import base64
+    out = []
+    for blob in re.findall(r"[A-Za-z0-9+/]{24,}={0,2}", text)[:5]:
+        try:
+            dec = base64.b64decode(blob + "=" * (-len(blob) % 4), validate=True).decode("utf-8")
+        except Exception:  # noqa: BLE001
+            continue
+        if dec.isprintable():
+            out.append(dec)
+    return out
+
+
 def screen(text: str) -> list[str]:
-    """Reasons this text looks like it is trying to instruct an agent (empty list: clean)."""
+    """Reasons this text looks like it is trying to instruct an agent (empty list: clean).
+    Checks the text as written, as normalised (look-alikes, invisible characters, spacing),
+    and any short base64 it carries, decoded."""
     if not text:
         return []
-    reasons = [why for rx, why in _RX if rx.search(text)]
+    variants = [text, _normalised(text)] + _decoded_blobs(text)
+    reasons = []
+    for rx, why in _RX:
+        hits = [v for v in variants if rx.search(v)]
+        if hits:
+            reasons.append(why if hits[0] is text else why + " (disguised)")
     hidden = hidden_characters(text)
     if hidden:
         reasons.append("hides characters a person can't see (" + ", ".join(hidden[:4]) + ")")

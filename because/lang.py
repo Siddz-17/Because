@@ -117,30 +117,100 @@ def _go_method(root, owner: str, name: str):
     return None
 
 
-def find_symbol(root, dotted: str):
-    """Resolve `a.b.c`: any definition named a containing one named b containing c.
-    Tries every candidate at each level (a struct and its impl block can share a name)."""
+def _split_signature(part: str) -> tuple[str, str | None]:
+    """`charge(int, String)` -> ("charge", "int,String"); `charge` -> ("charge", None)."""
+    if part.endswith(")") and "(" in part:
+        name, _, sig = part[:-1].partition("(")
+        return name.strip(), "".join(sig.split())
+    return part, None
+
+
+def _params(node) -> str:
+    p = node.child_by_field_name("parameters")
+    if p is None:
+        return ""
+    types = []
+    for c in p.named_children:
+        t = c.child_by_field_name("type")
+        types.append("".join((t.text if t is not None else c.text).decode().split()))
+    return ",".join(types)
+
+
+def find_symbols(root, dotted: str) -> list:
+    """Every definition `a.b.c` can mean: definitions named a, containing b, containing c.
+    All candidates are kept at each level (a struct and its impl block can share a name;
+    overloads share a name). `name(T1,T2)` picks overloads by parameter types."""
     parts = dotted.split(".")
     frontier = [root]
-    for part in parts:
-        frontier = [m for scope in frontier for m in _find_all(scope, part)]
+    for i, part in enumerate(parts):
+        name, sig = _split_signature(part)
+        nxt = [m for scope in frontier for m in _find_all(scope, name)]
+        if sig is not None and i == len(parts) - 1:
+            nxt = [m for m in nxt if _params(m).replace(" ", "") == sig or
+                   [x.split()[-1] if x else x for x in _params(m).split(",")] == sig.split(",")]
+        frontier = nxt
         if not frontier:
             break
-    if frontier:
-        return frontier[0]
-    if len(parts) >= 2:  # Go: methods live outside their type, tied by the receiver
-        return _go_method(root, parts[-2], parts[-1])
-    return None
+    if not frontier and len(parts) >= 2:  # Go: methods live outside their type, tied by the receiver
+        m = _go_method(root, parts[-2], _split_signature(parts[-1])[0])
+        frontier = [m] if m is not None else []
+    # a match nested inside another match is part of it: keep the outermost
+    spans = [(m.start_byte, m.end_byte) for m in frontier]
+    return [m for m in frontier if not any(s <= m.start_byte and m.end_byte <= e and (s, e) != (m.start_byte, m.end_byte)
+                                           for s, e in spans)]
 
 
-def fingerprint(text: str, suffix: str, symbol: str = "") -> tuple[bool, str] | None:
-    """(found, hash) from the syntax tree, or None when this language isn't supported here."""
+def find_symbol(root, dotted: str):
+    found = find_symbols(root, dotted)
+    return found[0] if found else None
+
+
+def parse(text: str, suffix: str):
+    """The syntax tree's root node, or None when this language isn't supported here."""
     lang = language_for(suffix)
     parser = _parser(lang) if lang else None
-    if parser is None:
+    return None if parser is None else parser.parse(text.encode("utf-8")).root_node
+
+
+def fingerprint(text: str, suffix: str, symbol: str = "") -> tuple[str, str] | None:
+    """(kind, hash) from the syntax tree, or None when this language isn't supported here.
+    kind is file | symbol | missing | unparseable. Overloads and duplicate definitions are
+    hashed together, so a change to any of them is drift."""
+    root = parse(text, suffix)
+    if root is None:
         return None
-    root = parser.parse(text.encode("utf-8")).root_node
+    if root.has_error:
+        return "unparseable", ""
     if not symbol:
-        return True, _digest(root)
-    node = find_symbol(root, symbol)
-    return (False, "") if node is None else (True, _digest(node))
+        return "file", _digest(root)
+    nodes = find_symbols(root, symbol)
+    if not nodes:
+        return "missing", ""
+    return "symbol", _digest(nodes[0]) if len(nodes) == 1 else hashlib.sha256(
+        "|".join(_digest(n) for n in nodes).encode()).hexdigest()[:16]
+
+
+_CALLS = {"call_expression": "function", "method_invocation": "name", "macro_invocation": "macro",
+          "new_expression": "constructor"}
+
+
+def calls(text: str, suffix: str) -> list[tuple[str, int, str]] | None:
+    """Every call in the file as (callee text, line, call text), or None if unsupported.
+    Comments and strings are never mistaken for calls."""
+    root = parse(text, suffix)
+    if root is None:
+        return None
+    out, stack = [], [root]
+    while stack:
+        n = stack.pop()
+        field = _CALLS.get(n.type)
+        if field:
+            f = n.child_by_field_name(field)
+            if f is not None:
+                callee = f.text.decode()
+                if n.type == "method_invocation":
+                    obj = n.child_by_field_name("object")
+                    callee = (obj.text.decode() + "." if obj is not None else "") + callee
+                out.append(("".join(callee.split()), n.start_point[0] + 1, n.text.decode()[:120]))
+        stack.extend(n.children)
+    return sorted(out, key=lambda c: c[1])

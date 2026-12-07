@@ -1,7 +1,7 @@
 ---
 type: Decision
 agent: ""
-author: Claude
+author: Karthik Mulugu
 checks: []
 choice: Ids look like D-3f9a1 (random); BECAUSE_STABLE_IDS=1 derives them from the title for demos.
 context: ""
@@ -19,7 +19,7 @@ ABOUT:
   - "[[Topic/git]]"
 ANCHORED_TO:
   - anchor_kind: symbol
-    hash: 5d88911edec0a34e
+    hash: d5a24e21b7f31708
     symbol: _next_id
     target: "[[Path/because/model.py]]"
 REJECTED:

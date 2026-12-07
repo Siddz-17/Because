@@ -1,7 +1,9 @@
 ---
 type: Decision
 agent: ""
-author: Claude
+approval: approved
+approved_by: Karthik Mulugu
+author: Karthik Mulugu
 checks:
   - "absent: toLocaleString\\( in src/components/**/*"
   - "present: Intl\\.DateTimeFormat in src/lib/dates.ts"
@@ -11,8 +13,8 @@ id: D-cfaaf
 kind: convention
 name: D-cfaaf Dates are UTC ISO strings, formatted only by formatDate
 rationale: Mixed Date objects and local strings caused off-by-one-day bugs for users west of UTC.
-recorded_at: 2026-12-06T20:56:10+00:00
-recorded_commit: "7317724"
+recorded_at: 2026-12-07T14:21:47+00:00
+recorded_commit: c6b3e3f
 severity: hard
 source: bug WEB-12
 state: active

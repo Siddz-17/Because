@@ -63,7 +63,7 @@ Prerequisites: Python 3.10+ and git.
 ```bash
 git clone https://github.com/Siddz-17/Because && cd Because
 pip install -e .                      # installs relate-db and the MCP SDK
-pytest -q                             # 23 tests
+pytest -q                             # 100+ tests: security, lifecycle, merges, concurrency, languages, MCP, website
 python bench/run.py                   # benchmark: 96 seeded edits, see bench/RESULTS.md
 bash scripts/demo.sh                  # the full story on a throwaway copy of the example
 ```
@@ -94,6 +94,9 @@ because doctor                        # lint the vault itself
 because impact D-96d3e                # what depends on this decision, and which files it reaches
 because history D-96d3e               # what it replaced, what replaced it, who edited the note
 because migrate --apply               # re-anchor decisions after files or symbols move
+because install-hooks                 # pre-commit gate: no commit may break a hard decision
+because draft --from-pr pr.md --from-diff origin/main --record   # proposals from a PR and its diff
+because pending && because approve D-1a2b3                       # a person accepts an agent's proposal
 ```
 
 ### Connect your agent
@@ -104,29 +107,45 @@ because migrate --apply               # re-anchor decisions after files or symbo
 
 **CI:** [`integrations/github/because-check.yml`](integrations/github/because-check.yml). This repo runs it on itself.
 
-### Check language
+### Rules
+
+Code rules read the syntax tree, so comments and strings never trip them; text and config rules cover the rest. Examples for every language are in [docs/CHECKS.md](docs/CHECKS.md).
 
 ```
-absent: <regex> in <glob>      present: <regex> in <glob>
-exists: <path>                 missing: <path>
+never-calls: fetch in src/components/**/*.tsx           calls: random.uniform in src/payments/retry.py
+arg: client.charge(idempotency_key != None) in src/**/*.py
+value: KEY_TTL_SECONDS == 86400 in src/payments/idempotency.py
+config: on.push.branches == [main] in .github/workflows/deploy.yml
+absent: <regex> in <glob>      present: <regex> in <glob>      exists: <path>      missing: <path>
 ```
 
 Anchors are `path`, `path#function`, `path#Class.method`, or a directory (which governs everything under it). Fingerprints are structural, so comment, whitespace and docstring edits don't count as drift: Python through its AST; JavaScript, TypeScript/TSX, Go, Rust and Java through tree-sitter; YAML, Terraform, Dockerfiles, SQL and everything else through comment-stripped text. Use `because confirm <id>` after re-reading drifted code that still holds.
 
 ## Benchmark
 
-`python bench/run.py` copies each demo project, applies 96 seeded edits (42 hand-written, 54 generated), and checks what because. reports. Latest run ([bench/RESULTS.md](bench/RESULTS.md)):
+Two kinds of numbers, kept apart on purpose. **Synthetic** results measure the checker on seeded edits to this repo's own demo projects; they show it does what it claims, not how much it helps agents on unseen code. **Agent** results need real coding agents and your API key (`bench/agents/ab.py`); none are published yet.
+
+**Checker** (`python bench/run.py`, details in [bench/RESULTS.md](bench/RESULTS.md)), 100 seeded edits (46 hand-written, 54 generated):
 
 | | |
 |---|---|
-| Violating edits caught, attributed to the right decision | **47/47** |
-| False alarms on harmless edits (refactors, renames, new code) | **0/46** |
-| Cosmetic edits (comments, formatting, docstrings) reported as drift | 0/39 |
-| Paraphrased rejected approaches recognised by `check_intent` | 34/34 (2 of 42 unrelated plans wrongly flagged) |
-| Context per file vs. loading every decision | 381 vs 2,341 tokens (**84% less**) |
-| Full check / context for one file | under 10 ms / about 3 ms |
+| Rule-breaking edits caught, attributed to the right decision | **50/50** |
+| False alarms on harmless edits (refactors, renames, new code) | **0/48** |
+| Cosmetic edits (comments, formatting, docstrings) reported as drift | 0/41 |
+| Real changes no rule covers, flagged as drift for review | 2/2 |
+| Rejected approaches recognised by `check_intent`, tuning set | 34/34, with 0 of 42 unrelated plans flagged |
+| ...held-out set (never used for tuning) | **9/11**, with 2 of 30 unrelated plans flagged |
+| Context per file vs. loading every decision | 398 vs 2,407 tokens (**83% less**) |
 
-CI reruns it and fails on any missed violation or false alarm. To measure agents rather than the checker, `bench/agents/ab.py` runs the same coding agent on 10 trap tasks with and without because. ([how](bench/agents/README.md)).
+**Scale** (`python bench/scale.py 100 1000 10000`, details in [bench/SCALE.md](bench/SCALE.md)):
+
+| Decisions | Full check (warm) | Context for one file | Intent check (warm) |
+|---|---|---|---|
+| 100 | 27 ms | 18 ms | 20 ms |
+| 1,000 | 278 ms | 98 ms | 139 ms |
+| 10,000 | 3.3 s | 1.2 s | 1.3 s |
+
+CI reruns the checker benchmark and fails on any missed violation, missed drift or false alarm, and uploads fresh results as a build artifact.
 
 Architecture, status computation and lifecycle diagrams: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -152,13 +171,25 @@ python scripts/inspect_store.py examples/payments-api/.because "MATCH (d:Decisio
 
 Only the notes are committed; Relate's engine state is rebuilt on first open. So the **first** open of a fresh clone must be writable and name the codec: the script does this for you. With the Relate CLI, Relate's docs give the flag `relate --database examples/payments-api/.because --snapshot-format markdown "MATCH (n) RETURN labels(n)[0] AS label, count(*)"`. Later opens need no flag. Opening the folder without the codec on that first open fails with a storage-role error, by design.
 
+## Security and trust
+
+Decision notes are repository content, so because. treats them as untrusted: paths cannot leave the repository (no `..`, absolute paths or symlinks out), regexes run with time limits, rule literals are never executed, and text that reads like instructions to an agent is withheld. Decisions an agent records are proposals until a person approves them. Details, tests and known gaps: [SECURITY.md](SECURITY.md).
+
 ## Honest limitations
 
-- Checks are regex and path based. They catch "the thing we banned is back" and "the thing we rely on is gone", but not every semantic violation; DRIFTED is the safety net for the rest.
+- Rules check structure and values, not meaning. A violation no rule describes shows up as DRIFTED (the code changed, a person should look), not VIOLATED.
+- The website runs code rules on comment-stripped text rather than real syntax trees; the CLI and CI use syntax trees.
+- `doctor` on 10,000 decisions takes about a minute; checks and context stay within seconds.
+- Agent results (does because. reduce violations by real agents?) are not measured yet; the harness is ready.
+- Windows and macOS run in CI; day-to-day development and the numbers above are from Linux.
 - Symbol anchors are structural for Python, JavaScript, TypeScript/TSX, Go, Rust and Java. Other files are anchored as a whole (text without comments), so any real change in them counts as drift.
 - The benchmark runs on this repo's own demo projects, written alongside the checker. It shows the checker does what it claims; the agent A/B harness in `bench/agents/` is the test of whether agents break fewer decisions, and needs your own agent and API key to run.
 - The default embeddings are offline feature hashing (no model download). They are fine for matching intents to rejected options in a few hundred decisions. `BECAUSE_EMBEDDER=fastembed` switches to a neural model.
 - Relate allows one writer per vault at a time. Because keeps connections short, but two processes writing at the same instant will retry or fail.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md) (versioning policy included).
 
 ## License
 

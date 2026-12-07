@@ -54,7 +54,7 @@ def web_app() -> None:
         rejected=[{"text": "call fetch directly in components", "reason": "each call forgot the timeout or the auth header"},
                   {"text": "axios", "reason": "an extra dependency for what fetch and AbortController already do"}],
         anchors=["src/lib/api.ts"],
-        checks=[r"absent: fetch\( in src/components/**/*", r"present: AbortController in src/lib/api.ts"],
+        checks=[r"never-calls: fetch in src/components/**/*.tsx", r"present: AbortController in src/lib/api.ts"],
         depends_on=[storage], source="PR #18"))
 
     rec(D(
@@ -132,8 +132,8 @@ def infra() -> None:
         rejected=[{"text": "long-lived AWS access keys stored as CI secrets", "reason": "a leaked key would give standing access to prod"},
                   {"text": "keep the Jenkins server", "reason": "one person maintained it and it lagged on security patches"}],
         anchors=[".github/workflows/deploy.yml", "infra/iam.tf"],
-        checks=[r"present: branches: \[main\] in .github/workflows/deploy.yml",
-                r"present: id-token: write in .github/workflows/deploy.yml",
+        checks=[r"config: on.push.branches == [main] in .github/workflows/deploy.yml",
+                r"config: permissions.id-token == write in .github/workflows/deploy.yml",
                 r"absent: AWS_SECRET_ACCESS_KEY in .github/**/*.yml"],
         depends_on=[pin], source="RFC-11"), supersedes=jenkins,
         supersede_reason="Jenkins needed a maintainer we no longer had; OIDC removes stored keys")

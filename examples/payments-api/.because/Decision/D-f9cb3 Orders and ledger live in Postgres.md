@@ -1,7 +1,9 @@
 ---
 type: Decision
 agent: ""
-author: Claude
+approval: approved
+approved_by: Karthik Mulugu
+author: Karthik Mulugu
 checks:
   - "absent: (?i)mongo in src/**/*.py"
   - "present: JSONB in src/db/schema.sql"
@@ -11,8 +13,8 @@ id: D-f9cb3
 kind: decision
 name: D-f9cb3 Orders and ledger live in Postgres
 rationale: Ledger writes need multi-row ACID transactions; the team already runs Postgres.
-recorded_at: 2026-12-06T20:56:10+00:00
-recorded_commit: "7317724"
+recorded_at: 2026-12-07T14:21:47+00:00
+recorded_commit: c6b3e3f
 severity: hard
 source: ADR-0002
 state: active

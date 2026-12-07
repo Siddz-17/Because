@@ -1,7 +1,7 @@
 ---
 type: Decision
 agent: ""
-author: Claude
+author: Karthik Mulugu
 checks:
   - "present: \\.relate/ in because/vault.py"
   - "present: Meta in because/vault.py"
@@ -23,12 +23,12 @@ ABOUT:
   - "[[Topic/storage]]"
 ANCHORED_TO:
   - anchor_kind: symbol
-    hash: d6bd2cb02326ea84
-    symbol: _bootstrap
+    hash: 2379c6003bd2570e
+    symbol: REL_TYPES
     target: "[[Path/because/vault.py]]"
   - anchor_kind: symbol
-    hash: e7d74dc84631388f
-    symbol: REL_TYPES
+    hash: b03fc3adeac6d0b6
+    symbol: _bootstrap
     target: "[[Path/because/vault.py]]"
 DEPENDS_ON:
   - |-

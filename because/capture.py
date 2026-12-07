@@ -65,7 +65,7 @@ def mine(root: Path, since: str = "") -> list[dict]:
             kind=t.get("kind", "decision"), severity=t.get("severity", "soft"),
             anchors=[a for a in anchors if (root / a.split("#")[0]).exists()],
             checks=t["check"], rejected=t["rejected"], topics=t["topic"],
-            source=src, author=c["author"], agent="commit-trailer")
+            source=src, author=c["author"], agent=t.get("agent", ""))  # `Agent: <name>` trailer marks a proposal
         res = model.record(root, nd, supersedes=t.get("supersedes", ""))
         created.append(res)
     return created
